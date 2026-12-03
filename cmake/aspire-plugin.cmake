@@ -9,6 +9,11 @@ get_property(_aspire_shared_libs GLOBAL PROPERTY TARGET_SUPPORTS_SHARED_LIBS)
 
 if(_aspire_shared_libs AND NOT EMSCRIPTEN)
     set(ASPIRE_PLUGINS_SUPPORTED ON)
+
+    # A plugin links aspire-core and the std module's library statically, so on Linux every target from here on is
+    # built as position-independent code, as vcpkg already builds its static libraries. Include this file before adding
+    # any target.
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 else()
     set(ASPIRE_PLUGINS_SUPPORTED OFF)
 endif()
