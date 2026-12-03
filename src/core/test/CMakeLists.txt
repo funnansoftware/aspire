@@ -6,6 +6,7 @@ target_sources(${PROJECT_NAME} PRIVATE
     Engine.test.cpp
     Object.test.cpp
     ObjectFactory.test.cpp
+    PluginLoader.test.cpp
     Property.test.cpp
     Vec2.test.cpp
 )
@@ -22,3 +23,12 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 )
 
 gtest_discover_tests(${PROJECT_NAME})
+
+# The demo plugin is added after aspire-core, so name it by generator expression.
+if(ASPIRE_PLUGINS_SUPPORTED)
+    add_dependencies(${PROJECT_NAME} aspire-plugin-demo)
+
+    target_compile_definitions(${PROJECT_NAME} PRIVATE
+        "ASPIRE_PLUGIN_DEMO_PATH=\"$<TARGET_FILE:aspire-plugin-demo>\""
+    )
+endif()

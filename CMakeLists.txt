@@ -11,9 +11,11 @@ project(aspire)
 
 include(CTest)
 include(GNUInstallDirs)
+include(cmake/aspire-plugin.cmake)
 
 add_subdirectory(src)
 add_subdirectory(app)
+add_subdirectory(plugin)
 
 # Android packaging is retained in cmake/build-apk.cmake but temporarily disabled.
 include(cmake/clang-format.cmake)

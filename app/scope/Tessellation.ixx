@@ -21,40 +21,42 @@ namespace scope
 
         // Hands each of a shape's outlines to `add` as a line in pixels, with whether it closes. The line is `add`'s to
         // change. Separate segments are each handed over in the same line, refilled for each.
+        //
+        // This picks the alternative with std::get_if rather than std::visit over an aspire::core::Overloaded: MSVC
+        // 19.52 fails with an internal compiler error (C1001 in msc1.cpp) on an Overloaded of lambdas deduced inside
+        // this function template.
         auto Outlines(const Geometry& geometry, float scale, const auto& add) -> void
         {
-            std::visit(
-                aspire::core::Overloaded{
-                    [&](const Circle& x)
-                    {
-                        auto points = FlattenArc(Scaled(x.center, scale), x.radius * scale, {0.0F, FullTurn});
-                        points.pop_back();
-                        add(points, true);
-                    },
-                    [&](const Arc& x)
-                    {
-                        auto points = FlattenArc(Scaled(x.center, scale), x.radius * scale, {x.from, x.sweep});
-                        add(points, false);
-                    },
-                    [&](const Polyline& x)
-                    {
-                        std::vector<Vec2> points;
-                        points.reserve(std::size(x.points));
-                        std::ranges::transform(x.points, std::back_inserter(points), [scale](Vec2 p) { return Scaled(p, scale); });
-                        add(points, x.closed);
-                    },
-                    [&](const Segments& x)
-                    {
-                        std::vector<Vec2> line;
+            static_assert(std::variant_size_v<Geometry> == 4, "Outlines handles every kind of Geometry");
 
-                        for (std::size_t i = 0; i + 1 < std::size(x.ends); i += 2)
-                        {
-                            line.assign({Scaled(x.ends.at(i), scale), Scaled(x.ends.at(i + 1), scale)});
-                            add(line, false);
-                        }
-                    },
-                },
-                geometry);
+            if (const auto* circle = std::get_if<Circle>(&geometry); circle != nullptr)
+            {
+                auto points = FlattenArc(Scaled(circle->center, scale), circle->radius * scale, {0.0F, FullTurn});
+                points.pop_back();
+                add(points, true);
+            }
+            else if (const auto* arc = std::get_if<Arc>(&geometry); arc != nullptr)
+            {
+                auto points = FlattenArc(Scaled(arc->center, scale), arc->radius * scale, {arc->from, arc->sweep});
+                add(points, false);
+            }
+            else if (const auto* polyline = std::get_if<Polyline>(&geometry); polyline != nullptr)
+            {
+                std::vector<Vec2> points;
+                points.reserve(std::size(polyline->points));
+                std::ranges::transform(polyline->points, std::back_inserter(points), [scale](Vec2 p) { return Scaled(p, scale); });
+                add(points, polyline->closed);
+            }
+            else if (const auto* segments = std::get_if<Segments>(&geometry); segments != nullptr)
+            {
+                std::vector<Vec2> line;
+
+                for (std::size_t i = 0; i + 1 < std::size(segments->ends); i += 2)
+                {
+                    line.assign({Scaled(segments->ends.at(i), scale), Scaled(segments->ends.at(i + 1), scale)});
+                    add(line, false);
+                }
+            }
         }
     }
 }
