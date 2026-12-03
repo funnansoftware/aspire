@@ -46,7 +46,8 @@
             "name": "spirv-cross",
             "host": true,
             "platform": "!android & !emscripten"
-        }
+        },
+        "dylib"
     ],
     "default-features": [
         "ibus"

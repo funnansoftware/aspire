@@ -1,3 +1,4 @@
+add_subdirectory(aspire)
 add_subdirectory(evford)
 add_subdirectory(scope)
 add_subdirectory(scopegpu)

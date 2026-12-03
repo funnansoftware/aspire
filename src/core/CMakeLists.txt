@@ -24,10 +24,12 @@ target_sources(${PROJECT_NAME} PUBLIC
 
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(nameof CONFIG REQUIRED)
+find_package(dylib CONFIG REQUIRED)
 
 target_link_libraries(${PROJECT_NAME} PUBLIC
     nlohmann_json::nlohmann_json
     nameof::nameof
+    dylib::dylib
 )
 
 if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
