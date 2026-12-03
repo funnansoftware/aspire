@@ -12,6 +12,7 @@ export import :eventwindow;
 export import :object;
 export import :objectfactory;
 export import :overloaded;
+export import :pluginloader;
 export import :property;
 export import :service;
 export import :vec2;

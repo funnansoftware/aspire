@@ -40,3 +40,19 @@ TEST(ObjectFactory, RegisterWithCustomName)
 
     EXPECT_NE(obj, nullptr);
 }
+
+TEST(ObjectFactory, UnregisterObject)
+{
+    aspire::core::ObjectFactory factory;
+
+    factory.registerObject<MyObject>();
+    factory.registerObject<MyObject>("Other");
+    factory.unregisterObject<MyObject>();
+
+    EXPECT_EQ(factory.create("MyObject"), nullptr);
+    EXPECT_NE(factory.create("Other"), nullptr);
+
+    factory.unregisterObject<MyObject>("Other");
+
+    EXPECT_EQ(factory.create("Other"), nullptr);
+}

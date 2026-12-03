@@ -17,6 +17,7 @@ target_sources(${PROJECT_NAME} PUBLIC
         Object.ixx
         ObjectFactory.ixx
         Overloaded.ixx
+        PluginLoader.ixx
         Property.ixx
         Service.ixx
         Vec2.ixx

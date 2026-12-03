@@ -55,11 +55,24 @@ export namespace aspire::core
         ObjectFactory(ObjectFactory&&) noexcept = delete;
         auto operator=(ObjectFactory&&) noexcept -> ObjectFactory& = delete;
 
+        /// @brief Lets create() make a T by name.
+        /// @param name The name to make it by; empty means the type's unqualified name.
         template <ObjectType T>
         auto registerObject(std::string_view name = {}) -> void
         {
-            const auto key = std::empty(name) ? std::string{typeName<T>()} : std::string{name};
-            creators_[key] = std::make_unique<TemplateCreator<T>>();
+            creators_[keyOf<T>(name)] = std::make_unique<TemplateCreator<T>>();
+        }
+
+        /// @brief Stops create() making a T by name.
+        ///
+        /// A plugin must unregister every type it registered before it is unloaded, since the factory keeps code from
+        /// the plugin's library for each one.
+        ///
+        /// @param name The name it was registered by; empty means the type's unqualified name.
+        template <ObjectType T>
+        auto unregisterObject(std::string_view name = {}) -> void
+        {
+            creators_.erase(keyOf<T>(name));
         }
 
         [[nodiscard]] auto create(const std::string& x) const -> std::shared_ptr<Object>
@@ -116,6 +129,12 @@ export namespace aspire::core
         static constexpr auto typeName() noexcept -> std::string_view
         {
             return shortTypeName(nameof::nameof_type<T>());
+        }
+
+        template <typename T>
+        static auto keyOf(std::string_view name) -> std::string
+        {
+            return std::empty(name) ? std::string{typeName<T>()} : std::string{name};
         }
 
         std::unordered_map<std::string, std::unique_ptr<Creator>> creators_;

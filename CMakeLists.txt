@@ -11,6 +11,7 @@ project(aspire)
 
 include(CTest)
 include(GNUInstallDirs)
+include(cmake/aspire-plugin.cmake)
 
 add_subdirectory(src)
 add_subdirectory(app)
