@@ -5,6 +5,7 @@ find_program(CLANG_FORMAT_EXECUTABLE clang-format QUIET)
 if(CLANG_FORMAT_EXECUTABLE)
     file(GLOB_RECURSE _aspire_format_sources CONFIGURE_DEPENDS
         ${CMAKE_SOURCE_DIR}/app/*
+        ${CMAKE_SOURCE_DIR}/plugin/*
         ${CMAKE_SOURCE_DIR}/src/*
     )
 
