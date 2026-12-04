@@ -128,9 +128,13 @@ if(LAUNCH)
 endif()
 file(MAKE_DIRECTORY "${OUTPUT_DIR}")
 
+# Note the app's pid as soon as it has started, so its log lines can be told
+# from other processes' even when it exits within the first second.
+execute_process(COMMAND ${_adb} shell pidof "${PACKAGE}" OUTPUT_VARIABLE _app_pid TIMEOUT 60)
+string(STRIP "${_app_pid}" _app_pid)
+
 # It has to stay up the whole time, not only start.
 set(_running TRUE)
-set(_app_pid "")
 foreach(_second RANGE 1 ${SECONDS})
     execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 1)
     execute_process(COMMAND ${_adb} shell pidof "${PACKAGE}" OUTPUT_VARIABLE _pid RESULT_VARIABLE _result TIMEOUT 60)

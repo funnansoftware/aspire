@@ -39,9 +39,12 @@ fi
 unset ADB_SERVER_SOCKET
 
 avds="$(avdmanager list avd -c)"
+# A generic phone, not a Pixel: for a Pixel, the emulator turns on an overlay
+# that emulates its display cutout some seconds after Android has started. That
+# relaunches running activities, and SDL quits when its activity is relaunched.
 if ! grep -qx "${avd}" <<< "${avds}"; then
     echo "Creating AVD ${avd} from ${ANDROID_SYSTEM_IMAGE}"
-    echo no | avdmanager create avd --name "${avd}" --package "${ANDROID_SYSTEM_IMAGE}" --device pixel_6 > /dev/null
+    echo no | avdmanager create avd --name "${avd}" --package "${ANDROID_SYSTEM_IMAGE}" --device medium_phone > /dev/null
 fi
 
 log="/tmp/emulator-${avd}.log"
