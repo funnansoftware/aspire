@@ -4,59 +4,22 @@ plugins {
     id 'com.android.application'
 }
 
-def repositoryRoot = file('@ASPIRE_ANDROID_SOURCE_DIR@')
-def vcpkgRoot = new File(repositoryRoot, 'vcpkg')
-// One installation per CMake build, which every app's Gradle project shares.
-def installedDir = file('@ASPIRE_ANDROID_VCPKG_INSTALLED_DIR@')
-def sdlJar = layout.buildDirectory.file('dependencies/SDL3.jar')
-def triplets = ['arm64-android-sdl', 'x64-android-sdl']
+// The CMake build stages the app's library for each ABI here, with the shared libraries it needs, and its assets.
+// Gradle builds no native code: it packages what's staged.
+def stagedLibraries = file('@ASPIRE_ANDROID_LIBRARIES_DIR@')
+def stagedAssets = file('@ASPIRE_ANDROID_ASSETS_DIR@')
+def abis = ['@ASPIRE_ANDROID_ABIS_GROOVY@']
 
-// Install both ABIs before CMake or javac resolves SDL. vcpkg manages downloads,
-// versions and binary caching for the Java support and the native library alike.
-def installSdl = tasks.register('installSdl') {
-    group = 'build setup'
-    description = 'Install SDL3 and its Java support using the repository vcpkg manifest.'
-    outputs.file(sdlJar)
-    // Let vcpkg check port/toolchain changes and its own ABI cache on every build.
-    outputs.upToDateWhen { false }
-
+def checkLibraries = tasks.register('checkLibraries') {
+    group = 'verification'
+    description = 'Check that the CMake build has staged the app\'s library for every ABI.'
     doLast {
-        def windows = System.getProperty('os.name').toLowerCase().contains('windows')
-        def executable = new File(vcpkgRoot, windows ? 'vcpkg.exe' : 'vcpkg')
-        if (!executable.isFile()) {
-            throw new GradleException('Bootstrap the repository vcpkg submodule before building Android; see cmake/android/README.md.')
-        }
-        def sdk = android.sdkDirectory
-        def ndk = new File(sdk, "ndk/${android.ndkVersion}")
-        if (!ndk.isDirectory()) {
-            throw new GradleException("Install Android NDK ${android.ndkVersion} in ${sdk} first.")
-        }
-        triplets.each { triplet ->
-            // Manifest installs prune unrequested triplets, so each ABI needs
-            // its own installation root.
-            exec {
-                workingDir repositoryRoot
-                environment 'ANDROID_HOME', sdk.absolutePath
-                environment 'ANDROID_NDK_HOME', ndk.absolutePath
-                environment 'JAVA_HOME', System.getProperty('java.home')
-                commandLine executable.absolutePath, 'install',
-                    "--triplet=${triplet}",
-                    "--x-manifest-root=${repositoryRoot}",
-                    "--x-install-root=${new File(installedDir, triplet)}",
-                    "--overlay-triplets=${new File(repositoryRoot, 'cmake/triplets')}"
+        abis.each { abi ->
+            if (!new File(stagedLibraries, "${abi}/lib@ASPIRE_ANDROID_LIBRARY@.so").isFile()) {
+                throw new GradleException("lib@ASPIRE_ANDROID_LIBRARY@.so isn't staged for ${abi} in ${stagedLibraries}. " +
+                    "Build the CMake target @ASPIRE_ANDROID_TARGET@-apk-stage in @ASPIRE_ANDROID_BUILD_DIR@ first, " +
+                    "or build the APK with the CMake target @ASPIRE_ANDROID_TARGET@-apk-debug.")
             }
-        }
-        def jars = fileTree(new File(installedDir, "${triplets.first()}/${triplets.first()}/share/java/SDL3")) {
-            include 'SDL3-*.jar'
-            exclude '*-sources.jar', '*-javadoc.jar'
-        }.files
-        if (jars.size() != 1) {
-            throw new GradleException('vcpkg must provide exactly one SDL3 Java JAR. Check that JDK 17 and Android SDK platform @ASPIRE_ANDROID_COMPILE_SDK@ are installed.')
-        }
-        copy {
-            from jars.first()
-            into sdlJar.get().asFile.parentFile
-            rename { 'SDL3.jar' }
         }
     }
 }
@@ -65,7 +28,10 @@ android {
     namespace '@ASPIRE_ANDROID_PACKAGE@'
     compileSdk @ASPIRE_ANDROID_COMPILE_SDK@
     buildToolsVersion '@ASPIRE_ANDROID_BUILD_TOOLS@'
+    // The NDK the CMake build uses. AGP strips the libraries' debug symbols with it as it packages them, and needs
+    // its version as well as its path.
     ndkVersion '@ASPIRE_ANDROID_NDK_VERSION@'
+    ndkPath '@ASPIRE_ANDROID_NDK_DIR@'
 
     defaultConfig {
         applicationId '@ASPIRE_ANDROID_PACKAGE@'
@@ -73,31 +39,17 @@ android {
         targetSdk @ASPIRE_ANDROID_COMPILE_SDK@
         versionCode @ASPIRE_ANDROID_VERSION_CODE@
         versionName '@ASPIRE_ANDROID_VERSION_NAME@'
+    }
 
-        ndk {
-            abiFilters 'arm64-v8a', 'x86_64'
-        }
-        externalNativeBuild {
-            cmake {
-                arguments '-DANDROID_STL=c++_shared', '-DBUILD_TESTING=OFF',
-                    "-DASPIRE_ANDROID_VCPKG_INSTALLED_DIR=${installedDir}"
-                targets '@ASPIRE_ANDROID_TARGET@'
-            }
+    sourceSets {
+        main {
+            jniLibs.srcDirs = [stagedLibraries]
+            assets.srcDirs = [stagedAssets]
         }
     }
 
     buildFeatures {
         buildConfig false
-    }
-
-    externalNativeBuild {
-        cmake {
-            path file('@ASPIRE_ANDROID_NATIVE_BUILD@')
-            // The repository's project needs CMake 4.4.2 or newer for `import std`, which the SDK doesn't
-            // offer. AGP finds it through cmake.dir in local.properties, or on PATH; without the `+` it
-            // accepts only exactly 4.4.2.
-            version '4.4.2+'
-        }
     }
 }
 
@@ -106,14 +58,13 @@ base {
     archivesName = '@ASPIRE_ANDROID_TARGET@'
 }
 
-// AGP packages imported shared libraries discovered through CMake's file API.
-// Only the Java JAR needs an explicit Gradle dependency; there is no separate AAR.
+// SDL's Java classes, which vcpkg builds with SDL.
 dependencies {
-    implementation files(sdlJar).builtBy(installSdl)
+    implementation files('@ASPIRE_ANDROID_SDL_JAR@')
 }
 
 tasks.configureEach {
-    if (name.startsWith('configureCMake')) {
-        dependsOn installSdl
+    if (name == 'preBuild') {
+        dependsOn checkLibraries
     }
 }

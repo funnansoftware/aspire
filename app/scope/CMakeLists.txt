@@ -65,27 +65,13 @@ target_link_libraries(scope-painter PUBLIC scope-glow scope-tessellation scope-t
 aspire_add_executable(scope main.cpp)
 target_link_libraries(scope PRIVATE scope-painter aspire-sdl SDL3::SDL3)
 
-# The readout font is read from next to the executable, with its licence beside it.
-set(SCOPE_FONT_DIR "${CMAKE_SOURCE_DIR}/assets/b612")
-set(SCOPE_FONT_FILES
-    "${SCOPE_FONT_DIR}/B612Mono-Regular.ttf"
-    "${SCOPE_FONT_DIR}/OFL.txt"
+# The readout font is read from fonts under SDL_GetBasePath(), with its licence beside it.
+aspire_add_assets(scope
+    DESTINATION fonts
+    FILES
+        "${CMAKE_SOURCE_DIR}/assets/b612/B612Mono-Regular.ttf"
+        "${CMAKE_SOURCE_DIR}/assets/b612/OFL.txt"
 )
-
-if(EMSCRIPTEN)
-    # On the web, the font and its licence are preloaded into the package, under /fonts.
-    target_link_options(scope PRIVATE
-        "--preload-file=${SCOPE_FONT_DIR}/B612Mono-Regular.ttf@/fonts/B612Mono-Regular.ttf"
-        "--preload-file=${SCOPE_FONT_DIR}/OFL.txt@/fonts/OFL.txt"
-    )
-else()
-    add_custom_command(TARGET scope POST_BUILD
-        COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:scope>/fonts"
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${SCOPE_FONT_FILES} "$<TARGET_FILE_DIR:scope>/fonts"
-        VERBATIM
-    )
-    install(FILES ${SCOPE_FONT_FILES} DESTINATION "${CMAKE_INSTALL_BINDIR}/fonts")
-endif()
 
 if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
     find_package(GTest CONFIG REQUIRED)

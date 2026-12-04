@@ -1,0 +1,75 @@
+# Stages an Android app's assets for its APK. ASSET_LIST sets SOURCES, files and
+# directories, and DESTINATIONS, the directory each goes into, "." for the top,
+# as aspire_add_assets recorded them. Copies each into OUTPUT_DIR, removes
+# anything else there, and lists every file, one path to a line, in
+# aspire-assets.txt, which AspireActivity copies out of the APK.
+#
+#   cmake -DASSET_LIST=<file> -DOUTPUT_DIR=<dir> -P stage-assets.cmake
+cmake_minimum_required(VERSION 4.4)
+
+include("${ASSET_LIST}")
+set(_manifest "aspire-assets.txt")
+set(_staged "")
+
+function(_stage source path)
+    if(path IN_LIST _staged)
+        message(FATAL_ERROR "Two of the app's assets are both ${path}; one is ${source}.")
+    endif()
+    cmake_path(GET path PARENT_PATH _parent)
+    file(MAKE_DIRECTORY "${OUTPUT_DIR}/${_parent}")
+    file(COPY_FILE "${source}" "${OUTPUT_DIR}/${path}" ONLY_IF_DIFFERENT)
+    set(_staged "${_staged};${path}" PARENT_SCOPE)
+endfunction()
+
+foreach(_source _destination IN ZIP_LISTS SOURCES DESTINATIONS)
+    set(_prefix "")
+    if(NOT _destination STREQUAL ".")
+        set(_prefix "${_destination}/")
+    endif()
+    cmake_path(GET _source FILENAME _name)
+    if(IS_DIRECTORY "${_source}")
+        file(GLOB_RECURSE _files RELATIVE "${_source}" "${_source}/*")
+        foreach(_file IN LISTS _files)
+            _stage("${_source}/${_file}" "${_prefix}${_name}/${_file}")
+        endforeach()
+    elseif(EXISTS "${_source}")
+        _stage("${_source}" "${_prefix}${_name}")
+    else()
+        message(FATAL_ERROR "The app's asset ${_source} doesn't exist. Configure the build again if it was removed.")
+    endif()
+endforeach()
+list(FILTER _staged EXCLUDE REGEX "^$")
+
+# Take away what's no longer an asset, and the directories that leaves empty.
+file(GLOB_RECURSE _existing RELATIVE "${OUTPUT_DIR}" "${OUTPUT_DIR}/*")
+foreach(_file IN LISTS _existing)
+    if(NOT _file IN_LIST _staged AND NOT _file STREQUAL _manifest)
+        file(REMOVE "${OUTPUT_DIR}/${_file}")
+    endif()
+endforeach()
+file(GLOB_RECURSE _directories LIST_DIRECTORIES true RELATIVE "${OUTPUT_DIR}" "${OUTPUT_DIR}/*")
+list(SORT _directories ORDER DESCENDING)
+foreach(_directory IN LISTS _directories)
+    if(IS_DIRECTORY "${OUTPUT_DIR}/${_directory}")
+        file(GLOB _children "${OUTPUT_DIR}/${_directory}/*")
+        if(NOT _children)
+            file(REMOVE_RECURSE "${OUTPUT_DIR}/${_directory}")
+        endif()
+    endif()
+endforeach()
+
+# Without assets there's no list, and AspireActivity copies nothing.
+if(_staged)
+    list(SORT _staged)
+    list(JOIN _staged "\n" _content)
+    set(_existing_content "")
+    if(EXISTS "${OUTPUT_DIR}/${_manifest}")
+        file(READ "${OUTPUT_DIR}/${_manifest}" _existing_content)
+    endif()
+    if(NOT _existing_content STREQUAL "${_content}\n")
+        file(WRITE "${OUTPUT_DIR}/${_manifest}" "${_content}\n")
+    endif()
+else()
+    file(MAKE_DIRECTORY "${OUTPUT_DIR}")
+    file(REMOVE "${OUTPUT_DIR}/${_manifest}")
+endif()

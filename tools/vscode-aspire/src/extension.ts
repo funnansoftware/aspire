@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { CMakeToolsExtensionExports } from 'vscode-cmake-tools';
-import { findExecutableTargets, isAndroidPreset, isNativePreset } from './targets';
+import type { CMakeToolsExtensionExports, Project } from 'vscode-cmake-tools';
+import { findAndroidApps, findExecutableTargets, isAndroidPreset, isNativePreset } from './targets';
 
 const entryPoint = /^[ \t]*(?:auto|int|SDL_AppResult)\s+(?:SDLCALL\s+)?(?:main|SDL_AppInit)\s*\([^;{}]*\)\s*(?:->\s*(?:int|SDL_AppResult)\s*)?(?:try\s*)?\{/m;
 const run = 'aspire.runTarget';
@@ -59,6 +59,33 @@ async function prepareCurrentExecutable(folder: vscode.WorkspaceFolder, targetNa
     return false;
 }
 
+// Every app aspire_add_executable packages for Android has <app>-run-emulator, which builds its debug APK, installs it
+// on a booted emulator and starts it. The debugger attaches to it from Android Studio instead.
+async function launchOnAndroid(
+    project: Project,
+    presetName: string,
+    configuration: string | undefined,
+    uri: vscode.Uri,
+    command: 'cmake.launchTarget' | 'cmake.debugTarget',
+) {
+    const apps = findAndroidApps(project.codeModel, configuration, uri.fsPath);
+    if (!apps.length) {
+        void vscode.window.showInformationMessage(`${vscode.workspace.asRelativePath(uri, false)} isn't part of an app packaged for Android in ${presetName}. Choose a desktop preset for this app, or configure the project again if it was just added for Android.`);
+        return;
+    }
+    const app = apps.length === 1 ? apps[0] : await vscode.window.showQuickPick(apps, {
+        placeHolder: 'Select the app to launch',
+    });
+    if (!app) {
+        return;
+    }
+    if (command === 'cmake.debugTarget') {
+        void vscode.window.showInformationMessage(`Use Run to launch ${app} on an Android emulator. For native debugging, open its generated Gradle project, ${app}-android in its build directory, in Android Studio, with its staged libraries, android/libs/${app} in the build directory, as symbol directories.`);
+        return;
+    }
+    await project.build([`${app}-run-emulator`]);
+}
+
 async function launch(uri: vscode.Uri, command: 'cmake.launchTarget' | 'cmake.debugTarget') {
     const folder = vscode.workspace.getWorkspaceFolder(uri);
     if (!folder) {
@@ -82,17 +109,8 @@ async function launch(uri: vscode.Uri, command: 'cmake.launchTarget' | 'cmake.de
     if (!preset) {
         return;
     }
-    if (isAndroidPreset(preset)) {
-        if (vscode.workspace.asRelativePath(uri, false) !== 'app/evford/main.cpp') {
-            void vscode.window.showInformationMessage('Evford is the only Aspire app packaged for Android. Open app/evford/main.cpp to run it, or choose a desktop preset for this app.');
-        } else if (command === 'cmake.debugTarget') {
-            void vscode.window.showInformationMessage('Use Run to launch Evford on an Android emulator. For native debugging, open its generated Gradle project, app/evford/evford-android in the build directory, in Android Studio.');
-        } else {
-            await project.build(['evford-run-emulator']);
-        }
-        return;
-    }
-    if (!isNativePreset(preset)) {
+    const android = isAndroidPreset(preset);
+    if (!android && !isNativePreset(preset)) {
         void vscode.window.showInformationMessage(`Select a native desktop CMake preset to launch this app. The selected preset is ${preset.name}.`);
         return;
     }
@@ -101,6 +119,10 @@ async function launch(uri: vscode.Uri, command: 'cmake.launchTarget' | 'cmake.de
         await project.configure();
     }
     const configuration = project.buildPreset?.configuration || await project.getActiveBuildType();
+    if (android) {
+        await launchOnAndroid(project, preset.name, configuration, uri, command);
+        return;
+    }
     const targets = findExecutableTargets(project.codeModel, configuration, uri.fsPath);
     if (!targets.length) {
         void vscode.window.showWarningMessage(`The configured project has no executable for ${vscode.workspace.asRelativePath(uri, false)} in ${preset.name}. Check the preset and configure the project again.`);

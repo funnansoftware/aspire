@@ -1,9 +1,19 @@
 include_guard(GLOBAL)
 
-# Android packaging for aspire_add_executable, in cmake/aspire-executable.cmake. Gradle owns each app's package,
-# including SDL's Java activity and the native libraries, which it builds itself for every ABI through
-# cmake/android/CMakeLists.txt. The CMake build that the presets configure generates a Gradle project for each app from
-# the templates in cmake/android/project, and adds targets that run Gradle on it, install the APK and test it.
+include(ExternalProject)
+
+# Android packaging for aspire_add_executable, in cmake/aspire-executable.cmake.
+#
+# The CMake build builds each app's library, lib<name>.so, and stages it for each ABI in android/libs/<name>/<abi> in
+# the build directory, with the shared libraries it needs. It builds its own ABI itself, and each other ABI in
+# ASPIRE_ANDROID_ABIS in a build of its own, in android/abi/<abi>, which builds only the apps and stages them in the same
+# place. A Gradle project generated for each app from the templates in cmake/android/project packages what's staged,
+# with SDL's Java activity, into the app's APKs. Gradle builds no native code.
+
+if(ANDROID AND NOT ASPIRE_ANDROID_ABI_BUILD)
+    set(ASPIRE_ANDROID_ABIS "arm64-v8a;x86_64" CACHE STRING
+        "The Android ABIs each app's APK packages. This build's own ABI is packaged even if it's not listed.")
+endif()
 
 # Quotes a value for a single-quoted Groovy string.
 function(_aspire_android_groovy out value)
@@ -21,16 +31,173 @@ function(_aspire_android_xml out value)
     set(${out} "${value}" PARENT_SCOPE)
 endfunction()
 
-# Generates the Gradle project that packages <target>'s library, and adds its APK targets and smoke test. An empty
-# package, label, version code or version name takes its default, as aspire_add_executable describes.
+# The directory each Android build stages the apps' libraries and assets in: android in the build directory, or, in a
+# build of another ABI, its parent build's.
+function(_aspire_android_staging_dir out)
+    if(ASPIRE_ANDROID_STAGING_DIR)
+        set(${out} "${ASPIRE_ANDROID_STAGING_DIR}" PARENT_SCOPE)
+    else()
+        set(${out} "${CMAKE_BINARY_DIR}/android" PARENT_SCOPE)
+    endif()
+endfunction()
+
+# The vcpkg triplet that builds an ABI's dependencies, from cmake/triplets.
+function(_aspire_android_triplet out abi)
+    if(abi STREQUAL "arm64-v8a")
+        set(${out} arm64-android-sdl PARENT_SCOPE)
+    elseif(abi STREQUAL "x86_64")
+        set(${out} x64-android-sdl PARENT_SCOPE)
+    else()
+        message(FATAL_ERROR "There's no vcpkg triplet for the Android ABI ${abi}. Add one to cmake/triplets and to "
+                            "_aspire_android_triplet in cmake/aspire-android.cmake.")
+    endif()
+endfunction()
+
+# Adds <target>-android-libraries, which stages <target>'s library for this build's ABI with the shared libraries it
+# needs, and makes aspire-android-libraries, which stages every app's, depend on it. Every Android build has both,
+# including the builds of other ABIs.
+function(_aspire_android_stage_libraries target)
+    _aspire_android_staging_dir(_staging)
+
+    # The libraries an app needs beyond Android's own: vcpkg's, in this build's configuration, and the NDK's libc++.
+    set(_search_path
+        "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/$<$<CONFIG:Debug>:debug/>lib"
+        "${CMAKE_SYSROOT}/usr/lib/${CMAKE_LIBRARY_ARCHITECTURE}"
+    )
+    add_custom_target(${target}-android-libraries
+        COMMAND "${CMAKE_COMMAND}"
+            "-DLIBRARY=$<TARGET_FILE:${target}>"
+            "-DREADELF=${CMAKE_READELF}"
+            "-DSEARCH_PATH=${_search_path}"
+            "-DOUTPUT_DIR=${_staging}/libs/${target}/${ANDROID_ABI}"
+            -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/android/stage-libraries.cmake"
+        COMMENT "Staging ${target}'s ${ANDROID_ABI} libraries"
+        VERBATIM
+    )
+    add_dependencies(${target}-android-libraries ${target})
+
+    if(NOT TARGET aspire-android-libraries)
+        add_custom_target(aspire-android-libraries)
+    endif()
+    add_dependencies(aspire-android-libraries ${target}-android-libraries)
+endfunction()
+
+# Records assets for <target>'s APK, for <target>-android-assets to stage: each source, a file or a directory, goes into
+# destination, "" for the top. paths are the paths of the files they hold among the app's assets.
+function(_aspire_android_add_assets target destination sources paths)
+    # AGP leaves these out of an APK's assets without an error, so the app would miss them.
+    foreach(_path IN LISTS paths)
+        string(REPLACE "/" ";" _parts "${_path}")
+        list(POP_BACK _parts _name)
+        foreach(_directory IN LISTS _parts)
+            if(_directory MATCHES "^[._]")
+                message(FATAL_ERROR "aspire_add_assets: ${target}'s asset ${_path} is in a directory whose name starts "
+                                    "with \".\" or \"_\", which Android leaves out of the APK. Rename it.")
+            endif()
+        endforeach()
+        if(_name MATCHES "^\\.|~$")
+            message(FATAL_ERROR "aspire_add_assets: ${target}'s asset ${_path} starts with \".\" or ends with \"~\", "
+                                "which Android leaves out of the APK. Rename it.")
+        endif()
+        if(_path STREQUAL "aspire-assets.txt")
+            message(FATAL_ERROR "aspire_add_assets: ${target}'s asset ${_path} has the name of the list of its assets "
+                                "that cmake/android/stage-assets.cmake writes. Rename it.")
+        endif()
+    endforeach()
+
+    if(destination STREQUAL "")
+        set(destination ".")
+    endif()
+    foreach(_source IN LISTS sources)
+        set_property(TARGET ${target} APPEND PROPERTY _ASPIRE_ASSET_SOURCES "${_source}")
+        set_property(TARGET ${target} APPEND PROPERTY _ASPIRE_ASSET_DESTINATIONS "${destination}")
+    endforeach()
+endfunction()
+
+# Adds a build of every ABI in ASPIRE_ANDROID_ABIS but this build's, once, and returns their targets. Each is
+# configured like this build, as its preset configured it, for the other ABI, and builds aspire-android-libraries.
+function(_aspire_android_add_abi_builds out)
+    get_property(_added GLOBAL PROPERTY _ASPIRE_ANDROID_ABI_BUILDS_ADDED)
+    if(_added)
+        get_property(_builds GLOBAL PROPERTY _ASPIRE_ANDROID_ABI_BUILDS)
+        set(${out} "${_builds}" PARENT_SCOPE)
+        return()
+    endif()
+
+    _aspire_android_staging_dir(_staging)
+    cmake_path(GET CMAKE_CURRENT_FUNCTION_LIST_DIR PARENT_PATH _source_dir)
+    set(_builds "")
+    foreach(_abi IN LISTS ASPIRE_ANDROID_ABIS)
+        if(_abi STREQUAL ANDROID_ABI)
+            continue()
+        endif()
+        _aspire_android_triplet(_triplet "${_abi}")
+
+        set(_cache_args
+            "-DANDROID_ABI:STRING=${_abi}"
+            "-DVCPKG_TARGET_TRIPLET:STRING=${_triplet}"
+            "-DBUILD_TESTING:BOOL=OFF"
+            "-DASPIRE_ANDROID_ABI_BUILD:BOOL=ON"
+            "-DASPIRE_ANDROID_STAGING_DIR:PATH=${_staging}"
+        )
+        foreach(_variable IN ITEMS
+                CMAKE_TOOLCHAIN_FILE
+                CMAKE_PROJECT_TOP_LEVEL_INCLUDES
+                CMAKE_MAKE_PROGRAM
+                CMAKE_BUILD_TYPE
+                CMAKE_C_FLAGS
+                CMAKE_CXX_FLAGS
+                CMAKE_EXPORT_COMPILE_COMMANDS
+                ANDROID_PLATFORM
+                ANDROID_STL
+                VCPKG_CHAINLOAD_TOOLCHAIN_FILE
+                VCPKG_OVERLAY_TRIPLETS
+                VCPKG_OVERLAY_PORTS
+                VCPKG_HOST_TRIPLET
+                VCPKG_MANIFEST_FEATURES
+                VCPKG_MANIFEST_NO_DEFAULT_FEATURES
+                VCPKG_INSTALL_OPTIONS)
+            if(DEFINED CACHE{${_variable}})
+                get_property(_type CACHE ${_variable} PROPERTY TYPE)
+                if(_type STREQUAL "UNINITIALIZED" OR _type STREQUAL "INTERNAL")
+                    set(_type STRING)
+                endif()
+                list(APPEND _cache_args "-D${_variable}:${_type}=$CACHE{${_variable}}")
+            endif()
+        endforeach()
+
+        # BUILD_ALWAYS lets the build's own generator decide what's out of date. It's left out of ALL: the APK targets
+        # build it.
+        ExternalProject_Add(aspire-android-${_abi}
+            SOURCE_DIR "${_source_dir}"
+            PREFIX "${_staging}/abi"
+            BINARY_DIR "${_staging}/abi/${_abi}"
+            CMAKE_CACHE_ARGS ${_cache_args}
+            BUILD_COMMAND "${CMAKE_COMMAND}" --build <BINARY_DIR> --target aspire-android-libraries
+            BUILD_ALWAYS ON
+            INSTALL_COMMAND ""
+            EXCLUDE_FROM_ALL ON
+            USES_TERMINAL_CONFIGURE ON
+            USES_TERMINAL_BUILD ON
+        )
+        list(APPEND _builds aspire-android-${_abi})
+    endforeach()
+
+    set_property(GLOBAL PROPERTY _ASPIRE_ANDROID_ABI_BUILDS_ADDED TRUE)
+    set_property(GLOBAL PROPERTY _ASPIRE_ANDROID_ABI_BUILDS "${_builds}")
+    set(${out} "${_builds}" PARENT_SCOPE)
+endfunction()
+
+# Generates the Gradle project that packages <target>, and adds its APK targets and smoke test. An empty package,
+# label, version code or version name takes its default, as aspire_add_executable describes.
 function(_aspire_android_add_package target package label version_code version_name)
     # The SDK platform and build tools the projects compile against. Keep them aligned with ANDROID_PLATFORM and
     # ANDROID_BUILD_TOOLS in .devcontainer/android/Dockerfile.
     set(_compile_sdk 36)
     set(_build_tools 36.0.0)
 
-    # Gradle builds with the NDK this build uses, which cmake/android-toolchain.cmake chose, and for the same minimum
-    # API level.
+    # Gradle strips the libraries with the NDK this build uses, which cmake/android-toolchain.cmake chose. AGP needs its
+    # version as well as its path.
     set(_ndk_version "")
     if(EXISTS "${CMAKE_ANDROID_NDK}/source.properties")
         file(STRINGS "${CMAKE_ANDROID_NDK}/source.properties" _ndk_version REGEX "^Pkg\\.Revision *=")
@@ -40,6 +207,7 @@ function(_aspire_android_add_package target package label version_code version_n
     if(NOT _ndk_version)
         message(FATAL_ERROR "aspire_add_executable: can't find the version of the NDK in \"${CMAKE_ANDROID_NDK}\".")
     endif()
+
     # The NDK's toolchain sets ANDROID_PLATFORM_LEVEL from ANDROID_PLATFORM. CMAKE_SYSTEM_VERSION isn't the level here.
     if(NOT ANDROID_PLATFORM_LEVEL MATCHES "^[0-9]+$")
         message(FATAL_ERROR "aspire_add_executable: the NDK's toolchain didn't set the API level, ANDROID_PLATFORM_LEVEL.")
@@ -85,9 +253,39 @@ function(_aspire_android_add_package target package label version_code version_n
         endif()
     endif()
 
+    # SDL's Java classes, which vcpkg builds with SDL for this build's triplet; they're the same for every ABI.
+    file(GLOB _sdl_jar "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/java/SDL3/SDL3-*.jar")
+    list(FILTER _sdl_jar EXCLUDE REGEX "-(sources|javadoc)\\.jar$")
+    list(LENGTH _sdl_jar _sdl_jars)
+    if(NOT _sdl_jars EQUAL 1)
+        message(FATAL_ERROR "aspire_add_executable: vcpkg must provide exactly one SDL3 Java JAR in "
+                            "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/java/SDL3, for ${target}'s APK. Check "
+                            "that a JDK 17 and Android SDK platform ${_compile_sdk} are installed.")
+    endif()
+
+    # Every ABI the APK packages, and the builds that build the others.
+    set(_abis "${ANDROID_ABI}")
+    foreach(_abi IN LISTS ASPIRE_ANDROID_ABIS)
+        _aspire_android_triplet(_triplet "${_abi}")
+        list(APPEND _abis "${_abi}")
+    endforeach()
+    list(REMOVE_DUPLICATES _abis)
+    _aspire_android_add_abi_builds(_abi_builds)
+
+    # Take away the libraries of an ABI that's no longer packaged.
+    _aspire_android_staging_dir(_staging)
+    set(_libraries "${_staging}/libs/${target}")
+    file(GLOB _staged_abis LIST_DIRECTORIES true "${_libraries}/*")
+    foreach(_staged IN LISTS _staged_abis)
+        cmake_path(GET _staged FILENAME _abi)
+        if(NOT _abi IN_LIST _abis)
+            file(REMOVE_RECURSE "${_staged}")
+        endif()
+    endforeach()
+
     # The templates' values. SDLActivity runs SDL_main from the library its getLibraries() names last, lib<target>.so.
-    # SDL's own template names it libmain.so instead, but AGP builds every target's library into one directory for each
-    # ABI, so each app's library is named after it.
+    # SDL's own template names it libmain.so instead, but every app's library is staged and built with the others, so
+    # each is named after its app.
     set(ASPIRE_ANDROID_TARGET "${target}")
     set(ASPIRE_ANDROID_LIBRARY "${target}")
     set(ASPIRE_ANDROID_PACKAGE "${package}")
@@ -96,25 +294,22 @@ function(_aspire_android_add_package target package label version_code version_n
     _aspire_android_groovy(ASPIRE_ANDROID_VERSION_NAME "${version_name}")
     set(ASPIRE_ANDROID_COMPILE_SDK "${_compile_sdk}")
     set(ASPIRE_ANDROID_BUILD_TOOLS "${_build_tools}")
-    set(ASPIRE_ANDROID_NDK_VERSION "${_ndk_version}")
     set(ASPIRE_ANDROID_MIN_SDK "${ANDROID_PLATFORM_LEVEL}")
-    cmake_path(GET CMAKE_CURRENT_FUNCTION_LIST_DIR PARENT_PATH _source_dir)
-    _aspire_android_groovy(ASPIRE_ANDROID_SOURCE_DIR "${_source_dir}")
-    _aspire_android_groovy(ASPIRE_ANDROID_NATIVE_BUILD "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/android/CMakeLists.txt")
-    _aspire_android_groovy(ASPIRE_ANDROID_VCPKG_INSTALLED_DIR "${CMAKE_BINARY_DIR}/android/vcpkg_installed")
+    set(ASPIRE_ANDROID_NDK_VERSION "${_ndk_version}")
+    _aspire_android_groovy(ASPIRE_ANDROID_NDK_DIR "${CMAKE_ANDROID_NDK}")
+    _aspire_android_groovy(ASPIRE_ANDROID_BUILD_DIR "${CMAKE_BINARY_DIR}")
+    _aspire_android_groovy(ASPIRE_ANDROID_LIBRARIES_DIR "${_libraries}")
+    _aspire_android_groovy(ASPIRE_ANDROID_ASSETS_DIR "${_staging}/assets/${target}")
+    _aspire_android_groovy(ASPIRE_ANDROID_SDL_JAR "${_sdl_jar}")
+    list(JOIN _abis "', '" ASPIRE_ANDROID_ABIS_GROOVY)
 
-    # Android Studio needs the SDK and CMake in local.properties when it's started from the Dock or a menu, without a
-    # shell's environment. Gradle takes the same CMake from there, the one that configured this build.
-    set(_properties "")
+    # Android Studio needs the SDK in local.properties when it's started from the Dock or a menu, without a shell's
+    # environment.
+    set(ASPIRE_ANDROID_LOCAL_PROPERTIES "")
     if(DEFINED ENV{ANDROID_HOME})
         file(TO_CMAKE_PATH "$ENV{ANDROID_HOME}" _sdk)
-        list(APPEND _properties "sdk.dir=${_sdk}")
+        string(REPLACE "\\" "\\\\" ASPIRE_ANDROID_LOCAL_PROPERTIES "sdk.dir=${_sdk}")
     endif()
-    cmake_path(GET CMAKE_COMMAND PARENT_PATH _cmake_dir)
-    cmake_path(GET _cmake_dir PARENT_PATH _cmake_dir)
-    list(APPEND _properties "cmake.dir=${_cmake_dir}")
-    list(JOIN _properties "\n" ASPIRE_ANDROID_LOCAL_PROPERTIES)
-    string(REPLACE "\\" "\\\\" ASPIRE_ANDROID_LOCAL_PROPERTIES "${ASPIRE_ANDROID_LOCAL_PROPERTIES}")
 
     # configure_file rewrites a file only when it changes, so configuring again doesn't make Gradle build again. It
     # also reconfigures when a template changes, and keeps the wrapper script executable.
@@ -147,16 +342,32 @@ function(_aspire_android_add_package target package label version_code version_n
     endif()
     configure_file("${_templates}/app/src/main/java/AspireActivity.java.in" "${_activity}" @ONLY)
 
+    # Stages the app's assets, from what aspire_add_assets recorded, which is complete when the build is generated.
+    set(_asset_list "${CMAKE_CURRENT_BINARY_DIR}/${target}-android-assets.cmake")
+    file(GENERATE OUTPUT "${_asset_list}" CONTENT
+        "set(SOURCES [==[$<TARGET_PROPERTY:${target},_ASPIRE_ASSET_SOURCES>]==])
+set(DESTINATIONS [==[$<TARGET_PROPERTY:${target},_ASPIRE_ASSET_DESTINATIONS>]==])
+")
+    add_custom_target(${target}-android-assets
+        COMMAND "${CMAKE_COMMAND}"
+            "-DASSET_LIST=${_asset_list}"
+            "-DOUTPUT_DIR=${_staging}/assets/${target}"
+            -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/android/stage-assets.cmake"
+        COMMENT "Staging ${target}'s assets"
+        VERBATIM
+    )
+
+    # Stages everything the APKs package: the app's libraries for every ABI, and its assets.
+    add_custom_target(${target}-apk-stage)
+    add_dependencies(${target}-apk-stage ${target}-android-libraries ${target}-android-assets ${_abi_builds})
+
     # Gradle runs at build time, with the environment of whatever runs the build.
     # Give it the SDK and JDK that cmake/android-toolchain.cmake found instead, so a
-    # JAVA_HOME that's wrong or unset there can't break it, and the CMake that
-    # configured this build first on PATH, for the Android Gradle plugin to find.
-    cmake_path(GET CMAKE_COMMAND PARENT_PATH _cmake_bin)
+    # JAVA_HOME that's wrong or unset there can't break it.
     set(_gradle "${CMAKE_COMMAND}" -E env)
     if(NOT DEFINED ENV{JAVA_HOME})
         list(APPEND _gradle --unset=JAVA_HOME)
     endif()
-    list(APPEND _gradle --modify "PATH=path_list_prepend:${_cmake_bin}")
     foreach(_variable IN ITEMS ANDROID_HOME JAVA_HOME)
         if(DEFINED ENV{${_variable}})
             list(APPEND _gradle "${_variable}=$ENV{${_variable}}")
@@ -169,8 +380,7 @@ function(_aspire_android_add_package target package label version_code version_n
     endif()
     list(APPEND _gradle -p "${_project}")
 
-    # USES_TERMINAL puts the Gradle builds in Ninja's console pool, so they run one at a time and don't install into
-    # the vcpkg root they share at once.
+    # USES_TERMINAL puts the Gradle builds in Ninja's console pool, so they run one at a time.
     add_custom_target(${target}-apk-debug
         COMMAND ${_gradle} assembleDebug
         WORKING_DIRECTORY "${_project}"
@@ -185,6 +395,8 @@ function(_aspire_android_add_package target package label version_code version_n
         USES_TERMINAL
         VERBATIM
     )
+    add_dependencies(${target}-apk-debug ${target}-apk-stage)
+    add_dependencies(${target}-apk-release ${target}-apk-stage)
     add_custom_target(${target}-apk)
     add_dependencies(${target}-apk ${target}-apk-debug ${target}-apk-release)
 

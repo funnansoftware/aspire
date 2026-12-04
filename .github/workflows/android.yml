@@ -70,7 +70,8 @@ jobs:
             # Every native target, with the presets' warnings as errors.
             cmake --preset arm64-android-clang-debug
             cmake --build --preset arm64-android-clang-debug --parallel
-            # Gradle builds each app's APKs for arm64-v8a and x86_64; the release APKs are unsigned.
+            # Each app's APKs package arm64-v8a and x86_64 libraries, the x86_64 ones from a build of their
+            # own that the APK targets build. The release APKs are unsigned.
             cmake --build --preset android-apk-debug
             cmake --workflow --preset android-apk-release
             # Stop the Gradle daemon to give its memory to the emulator. Any app's

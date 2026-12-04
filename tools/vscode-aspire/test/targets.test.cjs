@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
-const { findExecutableTargets, isAndroidPreset, isNativePreset } = require("../out/targets.js");
+const { findAndroidApps, findExecutableTargets, isAndroidPreset, isNativePreset } = require("../out/targets.js");
 
 const root = path.resolve("aspire-fixture");
 const appDirectory = path.join(root, "app", "aspire");
@@ -59,4 +59,30 @@ test("recognizes Android configure presets by target system, triplet or reposito
     assert.equal(isAndroidPreset({ name: "custom", cacheVariables: { CMAKE_SYSTEM_NAME: { type: "STRING", value: "Android" } } }), true);
     assert.equal(isAndroidPreset({ name: "x64-android-clang-debug", cacheVariables: { CMAKE_SYSTEM_NAME: "Linux" } }), false);
     assert.equal(isAndroidPreset({ name: "arm64-macos-clang-debug" }), false);
+});
+
+test("maps a source to the Android apps that have a run target, by their libraries", () => {
+    const evford = path.join(root, "app", "evford");
+    const library = (name, directory = evford, sources = ["main.cpp"]) =>
+        ({ ...executable(name, directory, sources), type: "SHARED_LIBRARY" });
+    const utility = name => ({ type: "UTILITY", name });
+    const model = { configurations: [configuration("Debug", [
+        library("evford"),
+        utility("evford-run-emulator"),
+        library("evford-copy"),
+        utility("evford-copy-run-emulator"),
+        // A shared library without a run target isn't an app.
+        library("plugin"),
+        // Nor is an executable, even one with a run target of the same name.
+        executable("tool", evford),
+        utility("tool-run-emulator"),
+        library("srd-lite", path.join(root, "app", "srd-lite")),
+        utility("srd-lite-run-emulator"),
+    ])] };
+    const evfordSource = path.join(evford, "main.cpp");
+    assert.deepEqual(findAndroidApps(model, "Debug", evfordSource), ["evford", "evford-copy"]);
+    assert.deepEqual(findAndroidApps(model, "Debug", path.join(root, "app", "srd-lite", "main.cpp")), ["srd-lite"]);
+    assert.deepEqual(findAndroidApps(model, "Debug", path.join(root, "app", "scope", "main.cpp")), []);
+    assert.deepEqual(findAndroidApps(model, "Release", evfordSource), []);
+    assert.deepEqual(findAndroidApps(undefined, "Debug", evfordSource), []);
 });

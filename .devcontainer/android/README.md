@@ -29,9 +29,8 @@ sources, and builds patched copies of them in the build directory. The copies
 undefine `_FORTIFY_SOURCE`, so calls made through `import std` aren't fortified,
 and every C++ file gets Bionic's `<ctype.h>` functions as `inline` instead of
 `static inline`. The Android presets include it with
-`CMAKE_PROJECT_TOP_LEVEL_INCLUDES`, and Gradle's CMake entry point,
-[`cmake/android/CMakeLists.txt`](../../cmake/android/CMakeLists.txt),
-includes it directly. It compiles for API 21, so the APK keeps its Android 5.0
+`CMAKE_PROJECT_TOP_LEVEL_INCLUDES`, as do the builds of the APKs' other ABIs
+that they configure. It compiles for API 21, so the APK keeps its Android 5.0
 minimum.
 
 ## Why linux/amd64
@@ -85,9 +84,12 @@ The container shares the checkout with the host, so bootstrapping vcpkg here
 replaces the host's `vcpkg/vcpkg` executable with a Linux one. Bootstrap again
 on the host before building there.
 
-The workflow configures `arm64-android-clang-debug`, has Gradle build each app's
-debug APK for `arm64-v8a` and `x86_64`, and runs the smoke tests. The steps on
-their own are:
+The workflow configures `arm64-android-clang-debug`, builds each app's debug APK
+with libraries for `arm64-v8a` and `x86_64`, and runs the smoke tests. The
+x86_64 libraries are built in a build of their own, in
+`build/arm64-android-clang-debug/android/abi/x86_64`; see
+[How an APK is built](../../cmake/android/README.md#how-an-apk-is-built). The
+steps on their own are:
 
 ```sh
 cmake --preset arm64-android-clang-debug
@@ -101,8 +103,8 @@ evford's APK is
 are unsigned, so they can't be installed until you sign them.
 
 `cmake --build --preset arm64-android-clang-debug` (or `x64-android-clang-debug`)
-builds only the native libraries, with the presets' `-Werror` warnings, without
-Gradle.
+builds only the native libraries for the preset's ABI, with the presets'
+`-Werror` warnings, without Gradle.
 
 ## The smoke test
 

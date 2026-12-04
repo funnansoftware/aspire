@@ -192,11 +192,12 @@ cmake --build --preset android-apk-run    # build the evford APK, install it, an
 ctest --preset android-apk-debug          # check that each app starts and keeps running
 ```
 
-Every app added with `aspire_add_executable` is packaged for Android. Configuring
-generates a Gradle project for each, such as
-`build/arm64-android-clang-debug/app/evford/evford-android`, and the APK packages
-both `arm64-v8a` and `x86_64`, in that project's `app/build/outputs/apk/debug/`.
-The Android configure presets on their own build only the native libraries. See
+Every app added with `aspire_add_executable` is packaged for Android, with the
+files it adds with `aspire_add_assets`. The build builds the native libraries for
+both `arm64-v8a` and `x86_64`, and Gradle packages them in a project generated
+for each app, such as `build/arm64-android-clang-debug/app/evford/evford-android`,
+whose `app/build/outputs/apk/debug/` the APK is written to. The Android configure
+presets on their own build only the native libraries for their ABI. See
 [Aspire apps on Android](cmake/android/README.md) for the details, and the
 [Android devcontainer](.devcontainer/android/README.md) to reproduce the
 android CI job locally.

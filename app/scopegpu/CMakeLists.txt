@@ -176,18 +176,13 @@ target_link_libraries(scopegpu-painter PUBLIC scopegpu-frame scopegpu-glyphs sco
 aspire_add_executable(scopegpu main.cpp)
 target_link_libraries(scopegpu PRIVATE scopegpu-painter SDL3_ttf::SDL3_ttf SDL3::SDL3)
 
-# The readout font is read from next to the executable, with its licence beside it, as scope reads it.
-set(SCOPEGPU_FONT_DIR "${CMAKE_SOURCE_DIR}/assets/b612")
-set(SCOPEGPU_FONT_FILES
-    "${SCOPEGPU_FONT_DIR}/B612Mono-Regular.ttf"
-    "${SCOPEGPU_FONT_DIR}/OFL.txt"
+# The readout font is read from fonts under SDL_GetBasePath(), with its licence beside it, as scope reads it.
+aspire_add_assets(scopegpu
+    DESTINATION fonts
+    FILES
+        "${CMAKE_SOURCE_DIR}/assets/b612/B612Mono-Regular.ttf"
+        "${CMAKE_SOURCE_DIR}/assets/b612/OFL.txt"
 )
-add_custom_command(TARGET scopegpu POST_BUILD
-    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:scopegpu>/fonts"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${SCOPEGPU_FONT_FILES} "$<TARGET_FILE_DIR:scopegpu>/fonts"
-    VERBATIM
-)
-install(FILES ${SCOPEGPU_FONT_FILES} DESTINATION "${CMAKE_INSTALL_BINDIR}/fonts")
 
 if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
     find_package(GTest CONFIG REQUIRED)
