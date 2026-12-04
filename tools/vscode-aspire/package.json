@@ -1,0 +1,39 @@
+{
+  "name": "vscode-aspire",
+  "displayName": "Aspire Run and Debug",
+  "description": "Run and debug Aspire applications from their C++ entry points with CMake Tools.",
+  "version": "0.1.0",
+  "publisher": "funnansoftware",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/funnansoftware/aspire.git",
+    "directory": "tools/vscode-aspire"
+  },
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": ["Programming Languages"],
+  "extensionKind": ["workspace"],
+  "extensionDependencies": ["ms-vscode.cmake-tools"],
+  "activationEvents": ["workspaceContains:app/aspire/main.cpp"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false },
+    "virtualWorkspaces": { "supported": false }
+  },
+  "main": "./out/extension.js",
+  "scripts": {
+    "compile": "tsc -p .",
+    "test": "npm run compile && node --test test/*.test.cjs",
+    "vscode:prepublish": "npm run compile",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "22.13.17",
+    "@types/vscode": "1.100.0",
+    "@vscode/vsce": "4.1.1",
+    "typescript": "5.9.3",
+    "vscode-cmake-tools": "1.7.0"
+  }
+}

@@ -46,6 +46,8 @@ Optional: [Visual Studio Code](https://code.visualstudio.com/) with the
 [CMake Tools](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cmake-tools)
 and [clangd](https://marketplace.visualstudio.com/items?itemName=llvm-vs-code-extensions.vscode-clangd)
 extensions. CMake Tools lets you pick a preset and build from the editor.
+The [Aspire Run and Debug extension](tools/vscode-aspire/README.md) adds
+**Run** and **Debug** links above each desktop app's C++ entry point.
 
 ## Getting the source
 

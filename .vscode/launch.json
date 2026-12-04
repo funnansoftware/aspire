@@ -1,0 +1,16 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Develop Aspire VS Code extension",
+            "type": "extensionHost",
+            "request": "launch",
+            "args": [
+                "--extensionDevelopmentPath=${workspaceFolder}/tools/vscode-aspire",
+                "${workspaceFolder}"
+            ],
+            "outFiles": ["${workspaceFolder}/tools/vscode-aspire/out/**/*.js"],
+            "preLaunchTask": "Compile Aspire VS Code extension"
+        }
+    ]
+}
