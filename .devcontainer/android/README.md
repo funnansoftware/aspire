@@ -129,7 +129,9 @@ ctest --preset android-apk-debug
 ```
 
 This is how [CI](#ci) runs the test. `emulator.sh` waits up to 300 seconds
-for Android to start; set `EMULATOR_BOOT_TIMEOUT` to change that.
+for Android to start; set `EMULATOR_BOOT_TIMEOUT` to change that. It then waits
+up to a minute more for SystemUI to apply its theme colours, which relaunches
+running activities, and SDL quits when its activity is relaunched.
 
 ### Under Docker Desktop on macOS or Windows
 
