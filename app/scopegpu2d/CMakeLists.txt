@@ -16,7 +16,7 @@ target_sources(scopegpu2d-painter PUBLIC
 )
 target_link_libraries(scopegpu2d-painter PUBLIC scope-glow scope-tessellation scope-typesetter scopegpu-shaders SDL3::SDL3)
 
-add_executable(scopegpu2d main.cpp)
+aspire_add_executable(scopegpu2d main.cpp)
 target_link_libraries(scopegpu2d PRIVATE scopegpu2d-painter SDL3_ttf::SDL3_ttf SDL3::SDL3)
 
 # The readout font is read from next to the executable, with its licence beside it, as scope reads it.
@@ -30,7 +30,6 @@ add_custom_command(TARGET scopegpu2d POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${SCOPEGPU2D_FONT_FILES} "$<TARGET_FILE_DIR:scopegpu2d>/fonts"
     VERBATIM
 )
-install(TARGETS scopegpu2d RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES ${SCOPEGPU2D_FONT_FILES} DESTINATION "${CMAKE_INSTALL_BINDIR}/fonts")
 
 if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)

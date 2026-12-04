@@ -3,11 +3,12 @@
 # it takes ANDROID_HOME, ANDROID_NDK_HOME and JAVA_HOME when they're set and
 # valid, and otherwise looks where Android Studio installs them. It exports
 # what it finds for vcpkg, which builds SDL and its Java JAR with them, and for
-# cmake/build-apk.cmake, which passes them on to Gradle. Then it hands over to
+# cmake/aspire-android.cmake, which passes them on to Gradle. Then it hands over to
 # the NDK's own toolchain file.
 
-# Keep aligned with ndkVersion in app/evford/android/app/build.gradle and
-# ANDROID_NDK in .devcontainer/android/Dockerfile.
+# Keep aligned with ANDROID_NDK in .devcontainer/android/Dockerfile. The Gradle
+# projects that cmake/aspire-android.cmake generates take their ndkVersion from
+# the NDK found here.
 set(ASPIRE_ANDROID_NDK_VERSION 30.0.16248370)
 
 # Toolchain files run again for every try_compile; say things only once.

@@ -86,7 +86,7 @@ async function launch(uri: vscode.Uri, command: 'cmake.launchTarget' | 'cmake.de
         if (vscode.workspace.asRelativePath(uri, false) !== 'app/evford/main.cpp') {
             void vscode.window.showInformationMessage('Evford is the only Aspire app packaged for Android. Open app/evford/main.cpp to run it, or choose a desktop preset for this app.');
         } else if (command === 'cmake.debugTarget') {
-            void vscode.window.showInformationMessage('Use Run to launch Evford on an Android emulator. For native debugging, open app/evford/android in Android Studio.');
+            void vscode.window.showInformationMessage('Use Run to launch Evford on an Android emulator. For native debugging, open its generated Gradle project, app/evford/evford-android in the build directory, in Android Studio.');
         } else {
             await project.build(['evford-run-emulator']);
         }

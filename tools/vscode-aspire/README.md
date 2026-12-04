@@ -20,7 +20,7 @@ If the links are hidden, check that VS Code's `editor.codeLens` setting is enabl
 
 ## Run Evford on Android
 
-1. Set up the [Evford Android build](../../app/evford/android/README.md) and
+1. Set up the [Android build](../../cmake/android/README.md) and
    start a virtual device in Android Studio's Device Manager.
 2. In VS Code, run **CMake: Select Configure Preset** and select
    `arm64-android-clang-debug` or `x64-android-clang-debug`.

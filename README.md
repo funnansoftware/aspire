@@ -37,7 +37,7 @@ Then install a C++ compiler for your platform. The project uses C++23 and
 | macOS | [Xcode Command Line Tools](https://developer.apple.com/xcode/resources/) (`xcode-select --install`) and [Homebrew](https://brew.sh/) LLVM 22 (`brew install llvm`). |
 | SteamOS | [Docker](https://docs.docker.com/get-started/get-docker/); the build runs in a [container](.devcontainer/steamos/README.md). |
 | WebAssembly | [Python 3](https://www.python.org/downloads/). The Emscripten compiler is downloaded by a project script. |
-| Android | [Android Studio](https://developer.android.com/studio), with NDK 30.0.16248370 from its SDK Manager; see [Evford on Android](app/evford/android/README.md). |
+| Android | [Android Studio](https://developer.android.com/studio), with NDK 30.0.16248370 from its SDK Manager; see [Aspire apps on Android](cmake/android/README.md). |
 
 You will also use [vcpkg](https://learn.microsoft.com/vcpkg/), a library
 manager, but it comes bundled with the project as a submodule. On Linux and
@@ -189,13 +189,15 @@ connect a device with USB debugging on, then:
 ```sh
 cmake --preset arm64-android-clang-debug
 cmake --build --preset android-apk-run    # build the evford APK, install it, and start it
-ctest --preset android-apk-debug          # check that it starts and keeps running
+ctest --preset android-apk-debug          # check that each app starts and keeps running
 ```
 
-The APK packages both `arm64-v8a` and `x86_64`, and is written to
-`app/evford/android/app/build/outputs/apk/debug/`. The Android configure presets
-on their own build only the native libraries. See
-[Evford on Android](app/evford/android/README.md) for the details, and the
+Every app added with `aspire_add_executable` is packaged for Android. Configuring
+generates a Gradle project for each, such as
+`build/arm64-android-clang-debug/app/evford/evford-android`, and the APK packages
+both `arm64-v8a` and `x86_64`, in that project's `app/build/outputs/apk/debug/`.
+The Android configure presets on their own build only the native libraries. See
+[Aspire apps on Android](cmake/android/README.md) for the details, and the
 [Android devcontainer](.devcontainer/android/README.md) to reproduce the
 android CI job locally.
 

@@ -173,7 +173,7 @@ target_sources(scopegpu-painter PUBLIC
 )
 target_link_libraries(scopegpu-painter PUBLIC scopegpu-frame scopegpu-glyphs scopegpu-shaders)
 
-add_executable(scopegpu main.cpp)
+aspire_add_executable(scopegpu main.cpp)
 target_link_libraries(scopegpu PRIVATE scopegpu-painter SDL3_ttf::SDL3_ttf SDL3::SDL3)
 
 # The readout font is read from next to the executable, with its licence beside it, as scope reads it.
@@ -187,7 +187,6 @@ add_custom_command(TARGET scopegpu POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${SCOPEGPU_FONT_FILES} "$<TARGET_FILE_DIR:scopegpu>/fonts"
     VERBATIM
 )
-install(TARGETS scopegpu RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES ${SCOPEGPU_FONT_FILES} DESTINATION "${CMAKE_INSTALL_BINDIR}/fonts")
 
 if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)

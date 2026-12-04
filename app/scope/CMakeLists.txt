@@ -62,7 +62,7 @@ target_sources(scope-painter PUBLIC
 )
 target_link_libraries(scope-painter PUBLIC scope-glow scope-tessellation scope-typesetter SDL3::SDL3)
 
-add_executable(scope main.cpp)
+aspire_add_executable(scope main.cpp)
 target_link_libraries(scope PRIVATE scope-painter aspire-sdl SDL3::SDL3)
 
 # The readout font is read from next to the executable, with its licence beside it.
@@ -74,18 +74,9 @@ set(SCOPE_FONT_FILES
 
 if(EMSCRIPTEN)
     # On the web, the font and its licence are preloaded into the package, under /fonts.
-    set_target_properties(scope PROPERTIES SUFFIX ".html")
     target_link_options(scope PRIVATE
-        "-sALLOW_MEMORY_GROWTH=1"
         "--preload-file=${SCOPE_FONT_DIR}/B612Mono-Regular.ttf@/fonts/B612Mono-Regular.ttf"
         "--preload-file=${SCOPE_FONT_DIR}/OFL.txt@/fonts/OFL.txt"
-    )
-    install(FILES
-        "$<TARGET_FILE:scope>"
-        "$<TARGET_FILE_DIR:scope>/scope.js"
-        "$<TARGET_FILE_DIR:scope>/scope.wasm"
-        "$<TARGET_FILE_DIR:scope>/scope.data"
-        DESTINATION "${CMAKE_INSTALL_DATADIR}/scope"
     )
 else()
     add_custom_command(TARGET scope POST_BUILD
@@ -93,7 +84,6 @@ else()
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${SCOPE_FONT_FILES} "$<TARGET_FILE_DIR:scope>/fonts"
         VERBATIM
     )
-    install(TARGETS scope RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
     install(FILES ${SCOPE_FONT_FILES} DESTINATION "${CMAKE_INSTALL_BINDIR}/fonts")
 endif()
 
