@@ -1,0 +1,29 @@
+diff --git a/src/symbols.cpp b/src/symbols.cpp
+--- a/src/symbols.cpp
++++ b/src/symbols.cpp
+@@ -232,6 +232,17 @@
+ 
+ std::vector<internal_symbol_info> get_symbols(void *handle, int fd) {
+     std::vector<internal_symbol_info> symbols_list;
++#if defined(__ANDROID__)
++    /*
++     * Bionic has no dlinfo(RTLD_DI_LINKMAP) to find a library's symbol table,
++     * so list no symbols. get_symbol() still finds every name dlsym() can, and
++     * throws symbol_not_found for the rest; only symbols() and lookups by
++     * demangled C++ name don't work.
++     */
++    (void)handle;
++    (void)fd;
++    return symbols_list;
++#else
+     struct link_map *map = nullptr;
+     unsigned long symentries = 0;
+     ElfSym *symtab = nullptr;
+@@ -269,6 +280,7 @@
+     }
+ 
+     return symbols_list;
++#endif
+ }
+ 
+ #endif

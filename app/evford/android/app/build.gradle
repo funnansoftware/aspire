@@ -62,7 +62,7 @@ android {
     namespace 'org.aspire.evford'
     compileSdk 36
     buildToolsVersion '36.0.0'
-    ndkVersion '28.2.13676358'
+    ndkVersion '30.0.16248370'
 
     defaultConfig {
         applicationId 'org.aspire.evford'
@@ -90,7 +90,10 @@ android {
     externalNativeBuild {
         cmake {
             path file('../CMakeLists.txt')
-            version '3.22.1'
+            // The repository's project needs CMake 4.4.2 or newer for `import std`, which the SDK doesn't
+            // offer. AGP finds it on PATH, or through cmake.dir in local.properties; without the `+` it
+            // accepts only exactly 4.4.2.
+            version '4.4.2+'
         }
     }
 }

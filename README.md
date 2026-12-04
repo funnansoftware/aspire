@@ -13,6 +13,7 @@ Personal integration and rendering engine.
   - [macOS](#macos)
   - [SteamOS](#steamos)
   - [WebAssembly](#webassembly)
+  - [Android](#android)
 - [Troubleshooting](#troubleshooting)
 
 ## Prerequisites
@@ -36,6 +37,7 @@ Then install a C++ compiler for your platform. The project uses C++23 and
 | macOS | [Xcode Command Line Tools](https://developer.apple.com/xcode/resources/) (`xcode-select --install`) and [Homebrew](https://brew.sh/) LLVM 22 (`brew install llvm`). |
 | SteamOS | [Docker](https://docs.docker.com/get-started/get-docker/); the build runs in a [container](.devcontainer/steamos/README.md). |
 | WebAssembly | [Python 3](https://www.python.org/downloads/). The Emscripten compiler is downloaded by a project script. |
+| Android | [Docker](https://docs.docker.com/get-started/get-docker/); the build runs in a [container](.devcontainer/android/README.md). Alternatively, the Android SDK, NDK r30 and JDK 17; see [Evford on Android](app/evford/android/README.md). |
 
 You will also use [vcpkg](https://learn.microsoft.com/vcpkg/), a library
 manager, but it comes bundled with the project as a submodule. On Linux and
@@ -99,6 +101,7 @@ developing and `release` for optimized builds.
 | macOS | `arm64-macos-clang-debug`, `arm64-macos-clang-release` |
 | SteamOS | `x64-steamos-gcc-release` |
 | WebAssembly | `wasm32-emscripten-emcc-debug`, `wasm32-emscripten-emcc-release` |
+| Android | `arm64-android-clang-debug`, `arm64-android-clang-release`, `x64-android-clang-debug`, `x64-android-clang-release` |
 
 Every build follows the same four steps, run from the repository root.
 Replace `<preset>` with your preset name:
@@ -174,6 +177,20 @@ cmake --install build/wasm32-emscripten-emcc-release
 
 You do not need to install Emscripten yourself, and a system-wide installation
 is ignored. Do not run `emsdk install` inside the `emsdk` folder.
+
+### Android
+
+Android builds run in a container that has the Android SDK, NDK and an
+emulator. Follow the [Android devcontainer instructions](.devcontainer/android/README.md),
+then build the evford APK and run it on an emulator or device with one command:
+
+```sh
+cmake --workflow --preset android-apk-debug
+```
+
+The APK is written to `app/evford/android/app/build/outputs/apk/debug/`. The
+Android presets above build only the native libraries; the APK packages both
+`arm64-v8a` and `x86_64`.
 
 ## Troubleshooting
 
