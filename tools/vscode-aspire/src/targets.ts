@@ -1,27 +1,34 @@
 import * as path from "node:path";
 import type { CodeModel, ConfigurePreset } from "vscode-cmake-tools";
 
+function cacheString(preset: ConfigurePreset, key: string): string | undefined {
+    const entry = preset.cacheVariables?.[key];
+    const value = entry && typeof entry === "object" ? entry.value : entry;
+    return typeof value === "string" ? value.toLowerCase() : undefined;
+}
+
+function tripletSystem(preset: ConfigurePreset): string | undefined {
+    // Aspire's expanded configure presets identify their target OS with the vcpkg triplet.
+    const triplet = cacheString(preset, "VCPKG_TARGET_TRIPLET");
+    return (triplet ?? preset.name.toLowerCase()).split("-")[1];
+}
+
+export function isAndroidPreset(preset: ConfigurePreset): boolean {
+    return (cacheString(preset, "CMAKE_SYSTEM_NAME") || tripletSystem(preset)) === "android";
+}
+
 export function isNativePreset(preset: ConfigurePreset, platform = process.platform): boolean {
     const hostSystem = { darwin: "darwin", linux: "linux", win32: "windows" };
     if (platform !== "darwin" && platform !== "linux" && platform !== "win32") {
         return false;
     }
 
-    function cacheString(key: string): string | undefined {
-        const entry = preset.cacheVariables?.[key];
-        const value = entry && typeof entry === "object" ? entry.value : entry;
-        return typeof value === "string" ? value.toLowerCase() : undefined;
-    }
-
-    const system = cacheString("CMAKE_SYSTEM_NAME");
+    const system = cacheString(preset, "CMAKE_SYSTEM_NAME");
     if (system) {
         return system === hostSystem[platform];
     }
 
-    // Aspire's expanded configure presets identify their target OS with the vcpkg triplet.
-    const triplet = cacheString("VCPKG_TARGET_TRIPLET");
-    const targetOS = (triplet ?? preset.name.toLowerCase()).split("-")[1];
-    switch (targetOS) {
+    switch (tripletSystem(preset)) {
         case "osx":
         case "macos":
             return platform === "darwin";

@@ -86,6 +86,13 @@
             "targets": [
                 "apk-release"
             ]
+        },
+        {
+            "name": "android-apk-run",
+            "configurePreset": "arm64-android-clang-debug",
+            "targets": [
+                "apk-run"
+            ]
         }
     ],
     "testPresets": [

@@ -6,36 +6,77 @@ builds. Its CMake entry point adds the repository's project, builds `evford` as
 subclass. The APK includes `arm64-v8a` and `x86_64` libraries and targets
 Android 5.0 (API 21) or newer.
 
-The [Android devcontainer](../../../.devcontainer/android/README.md) has
-everything below installed, and CMake presets that build the APK and test it on
-an emulator. Use it unless you already have the Android tools.
+Build it on your own machine with Android Studio's SDK and the CMake presets
+below. The [Android devcontainer](../../../.devcontainer/android/README.md) runs
+the same build as the android CI job, for reproducing CI locally.
 
 ## Prerequisites
 
-- JDK 17.
-- Android SDK platform 36, build tools 36.0.0, and platform tools.
-- Android NDK r30 (30.0.16248370). It is the first NDK with libc++'s `std`
-  module sources, which `import std;` needs.
-- CMake 4.4.2 or newer on `PATH`. The SDK has no CMake new enough for
-  `import std;`.
+- Android Studio, or the SDK's command-line tools. From its SDK Manager, install
+  SDK platform 36, build tools 36.0.0, platform tools, and NDK 30.0.16248370
+  (under **SDK Tools**, with **Show Package Details** checked). NDK r30 is the
+  first NDK with libc++'s `std` module sources, which `import std;` needs.
+- JDK 17 or newer. Android Studio comes with one.
+- CMake 4.4.2 or newer, and Ninja, as for the other platforms. The SDK has no
+  CMake new enough for `import std;`.
 - The repository's initialized and bootstrapped vcpkg submodule.
 - Network access on the first build for Gradle, its plugins, and SDL.
 
-Install the Android packages with Android Studio's SDK Manager, or use:
+Without Android Studio, install the SDK packages with:
 
 ```sh
 sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools" \
   "ndk;30.0.16248370"
 ```
 
-Set `ANDROID_HOME` to your SDK directory, or add `sdk.dir=/absolute/path/to/sdk`
-to an untracked `local.properties` in this directory. Set `JAVA_HOME` to JDK 17
-if another Java version is the system default. If CMake 4.4.2 or newer isn't on `PATH`
-where Gradle runs, as in Android Studio launched from the Dock, add
-`cmake.dir=/absolute/path/to/cmake` to `local.properties`; the directory is the
-one that contains `bin/cmake`.
+## Build, run and test with the presets
 
-## Build and run
+The presets find the SDK where Android Studio installs it
+(`~/Library/Android/sdk` on macOS, `~/Android/Sdk` on Linux,
+`%LOCALAPPDATA%\Android\Sdk` on Windows), NDK 30.0.16248370 in it, and Android
+Studio's JDK. `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME` override them
+when they're set; one that doesn't point at an SDK, NDK or JDK is ignored, with
+a warning. [`cmake/android-toolchain.cmake`](../../../cmake/android-toolchain.cmake)
+does this, and the APK targets pass what it found on to Gradle.
+
+Start an emulator from Android Studio's Device Manager, or connect a device with
+USB debugging on. Then, from the repository root:
+
+```sh
+cmake --preset arm64-android-clang-debug
+cmake --build --preset android-apk-run    # build the debug APK, install it, and start evford
+ctest --preset android-apk-debug          # check that evford starts and keeps running
+```
+
+In VS Code with the [Aspire extension](../../../tools/vscode-aspire/README.md#run-evford-on-android),
+select an Android configure preset and click **Run** above `SDL_AppInit` in
+`app/evford/main.cpp`. It installs and launches the debug APK on an available
+emulator.
+
+`android-apk-run` works like Android Studio's **Run**: it leaves evford running
+on the device. Set `ANDROID_SERIAL` when more than one device is connected. The
+smoke test installs the debug APK, starts it, and checks that evford's native
+main is still running 10 seconds later without a crash. It saves the device log
+and a screenshot to `build/arm64-android-clang-debug/evford-apk-smoke/`, and is
+skipped when adb has no device.
+
+`cmake --workflow --preset android-apk-debug` configures, builds the debug APK
+and runs the smoke test in one go, and `cmake --workflow --preset
+android-apk-release` builds the unsigned release APK. Either APK packages both
+ABIs, whichever preset configured the build. They are written to
+`app/build/outputs/apk/` in this directory.
+
+To build only the native libraries, with the presets' warnings as errors:
+
+```sh
+cmake --preset arm64-android-clang-debug
+cmake --build --preset arm64-android-clang-debug
+```
+
+Use `x64-android-clang-debug` for x86_64, or the corresponding `release`
+preset. These use the same custom vcpkg triplets and API 21 minimum as Gradle.
+
+## Build with Gradle or Android Studio
 
 From the repository root:
 
@@ -48,40 +89,17 @@ cd app/evford/android
 adb shell am start -n org.aspire.evford/.EvfordActivity
 ```
 
-Use `bootstrap-vcpkg.bat` and `gradlew.bat` on Windows. `installDebug` requires
-an emulator or a device connected with USB debugging enabled. The APK is written
-to `app/build/outputs/apk/debug/app-debug.apk`. You can also open this directory
-in Android Studio and run the `app` configuration. `assembleRelease` creates an
-unsigned release APK; configure signing before distributing it.
+Use `bootstrap-vcpkg.bat` and `gradlew.bat` on Windows. You can also open this
+directory in Android Studio and run the `app` configuration. `assembleRelease`
+creates an unsigned release APK; configure signing before distributing it.
 
-## CMake presets
-
-The root presets are named for the Android target architecture, and can run
-on Windows, Linux, or macOS. Set `ANDROID_HOME`, `ANDROID_NDK_HOME` (the NDK
-30.0.16248370 directory), and `JAVA_HOME` (JDK 17). To build the debug APK and
-run the smoke test on the device or emulator adb is connected to:
-
-```sh
-cmake --workflow --preset android-apk-debug
-```
-
-The workflow configures `arm64-android-clang-debug`, builds its `apk-debug`
-target, which runs Gradle, and runs `ctest --preset android-apk-debug`. The
-smoke test installs the debug APK, starts it, and checks that evford's native
-main is still running 10 seconds later without a crash. It is skipped when adb
-has no device. `cmake --workflow --preset android-apk-release` builds the
-unsigned release APK. Either APK target packages both ABIs, whichever preset
-configured the build.
-
-To build only the native libraries, with the presets' warnings as errors:
-
-```sh
-cmake --preset arm64-android-clang-debug
-cmake --build --preset arm64-android-clang-debug
-```
-
-Use `x64-android-clang-debug` for x86_64, or the corresponding `release`
-preset. These use the same custom vcpkg triplets and API 21 minimum as Gradle.
+Gradle doesn't use the presets' toolchain file, so it needs the SDK through
+`ANDROID_HOME` or `sdk.dir=/absolute/path/to/sdk` in an untracked
+`local.properties` in this directory, a JDK 17 or newer through `JAVA_HOME` or
+`PATH`, and CMake 4.4.2 or newer on `PATH`. Android Studio launched from the
+Dock doesn't see your shell's `PATH`, so add `cmake.dir=/absolute/path/to/cmake`
+to `local.properties` for it; the directory is the one that contains
+`bin/cmake`.
 
 ## `import std` on Android
 

@@ -1,8 +1,10 @@
 # Android build container
 
-A devcontainer for evford's Android APK. It builds the APK and runs a smoke test
-that installs and starts it on an emulator or device. It has everything the
-build needs, so the host needs only Docker:
+A devcontainer for reproducing the android CI job locally: it builds evford's
+APK and runs a smoke test that installs and starts it on an emulator or device,
+as CI does. Day-to-day Android builds run on your own machine with Android
+Studio's SDK; see [Evford on Android](../../app/evford/android/README.md). The
+image has everything the build needs, so the host needs only Docker:
 
 - JDK 17, CMake 4.4.2 and Ninja.
 - Android SDK platform 36, build tools 36.0.0 and platform tools.
