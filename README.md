@@ -13,6 +13,7 @@ Personal integration and rendering engine.
   - [macOS](#macos)
   - [SteamOS](#steamos)
   - [WebAssembly](#webassembly)
+  - [Android](#android)
 - [Troubleshooting](#troubleshooting)
 
 ## Prerequisites
@@ -36,6 +37,7 @@ Then install a C++ compiler for your platform. The project uses C++23 and
 | macOS | [Xcode Command Line Tools](https://developer.apple.com/xcode/resources/) (`xcode-select --install`) and [Homebrew](https://brew.sh/) LLVM 22 (`brew install llvm`). |
 | SteamOS | [Docker](https://docs.docker.com/get-started/get-docker/); the build runs in a [container](.devcontainer/steamos/README.md). |
 | WebAssembly | [Python 3](https://www.python.org/downloads/). The Emscripten compiler is downloaded by a project script. |
+| Android | [Android Studio](https://developer.android.com/studio), with NDK 30.0.16248370 from its SDK Manager; see [Evford on Android](app/evford/android/README.md). |
 
 You will also use [vcpkg](https://learn.microsoft.com/vcpkg/), a library
 manager, but it comes bundled with the project as a submodule. On Linux and
@@ -47,7 +49,9 @@ Optional: [Visual Studio Code](https://code.visualstudio.com/) with the
 and [clangd](https://marketplace.visualstudio.com/items?itemName=llvm-vs-code-extensions.vscode-clangd)
 extensions. CMake Tools lets you pick a preset and build from the editor.
 The [Aspire Run and Debug extension](tools/vscode-aspire/README.md) adds
-**Run** and **Debug** links above each desktop app's C++ entry point.
+**Run** and **Debug** links above each desktop app's C++ entry point. With an
+Android preset selected, **Run** in Evford installs and starts it on a running
+emulator.
 
 ## Getting the source
 
@@ -99,6 +103,7 @@ developing and `release` for optimized builds.
 | macOS | `arm64-macos-clang-debug`, `arm64-macos-clang-release` |
 | SteamOS | `x64-steamos-gcc-release` |
 | WebAssembly | `wasm32-emscripten-emcc-debug`, `wasm32-emscripten-emcc-release` |
+| Android | `arm64-android-clang-debug`, `arm64-android-clang-release`, `x64-android-clang-debug`, `x64-android-clang-release` |
 
 Every build follows the same four steps, run from the repository root.
 Replace `<preset>` with your preset name:
@@ -174,6 +179,25 @@ cmake --install build/wasm32-emscripten-emcc-release
 
 You do not need to install Emscripten yourself, and a system-wide installation
 is ignored. Do not run `emsdk install` inside the `emsdk` folder.
+
+### Android
+
+The presets find Android Studio's SDK, NDK and JDK where Android Studio
+installs them. Start an emulator from Android Studio's Device Manager, or
+connect a device with USB debugging on, then:
+
+```sh
+cmake --preset arm64-android-clang-debug
+cmake --build --preset android-apk-run    # build the evford APK, install it, and start it
+ctest --preset android-apk-debug          # check that it starts and keeps running
+```
+
+The APK packages both `arm64-v8a` and `x86_64`, and is written to
+`app/evford/android/app/build/outputs/apk/debug/`. The Android configure presets
+on their own build only the native libraries. See
+[Evford on Android](app/evford/android/README.md) for the details, and the
+[Android devcontainer](.devcontainer/android/README.md) to reproduce the
+android CI job locally.
 
 ## Troubleshooting
 

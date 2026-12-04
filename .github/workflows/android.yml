@@ -1,0 +1,105 @@
+name: android
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Builds evford's APKs in the Android devcontainer and runs the debug APK on
+  # an x86_64 emulator in the same container; GitHub's Linux runners have the
+  # KVM the emulator needs. The image is kept in GHCR under a hash of its
+  # Dockerfile and only built when the Dockerfile changes.
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # The image is about 10 GB. Make room by removing the runner's own Android
+      # SDK and toolchains this job doesn't use.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # The container runs as the runner's user, who can't open /dev/kvm by default.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: ./.github/actions/get-vcpkg
+        with:
+          bootstrap: 'false'
+
+      - name: Restore Gradle caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/gradle/caches
+            .cache/gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/evford/android/**/*.gradle', 'app/evford/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Build and test in devcontainer
+        uses: ./.github/actions/devcontainer
+        with:
+          directory: .devcontainer/android
+          image: ghcr.io/${{ github.repository }}/android-devcontainer
+          options: --device /dev/kvm
+          run: |
+            export GRADLE_USER_HOME="$GITHUB_WORKSPACE/.cache/gradle"
+            ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+            # Every native target, with the presets' warnings as errors.
+            cmake --preset arm64-android-clang-debug
+            cmake --build --preset arm64-android-clang-debug --parallel
+            # Gradle builds the APKs for arm64-v8a and x86_64; the release APK is unsigned.
+            cmake --build --preset android-apk-debug
+            cmake --workflow --preset android-apk-release
+            # Stop the Gradle daemon to give its memory to the emulator.
+            app/evford/android/gradlew -p app/evford/android --stop
+            EMULATOR_BOOT_TIMEOUT=600 .devcontainer/android/emulator.sh
+            ctest --preset android-apk-debug
+            # CTest passes a skipped test, so check the smoke test ran on the emulator.
+            if [ ! -s build/arm64-android-clang-debug/evford-apk-smoke/logcat.txt ]; then
+              echo "::error::The APK smoke test didn't run on the emulator."
+              exit 1
+            fi
+
+      # Keep what vcpkg built even when a later step, such as the emulator, fails,
+      # so the next attempt doesn't build it all again.
+      - uses: ./.github/actions/save-vcpkg
+        if: ${{ !cancelled() }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aspire-android
+          path: |
+            app/evford/android/app/build/outputs/apk/debug/app-debug.apk
+            app/evford/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+
+      # The device log and screenshot, which explain a failed smoke test.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aspire-android-smoke-test
+          path: build/arm64-android-clang-debug/evford-apk-smoke
+          if-no-files-found: ignore

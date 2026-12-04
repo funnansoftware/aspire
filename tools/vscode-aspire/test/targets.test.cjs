@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
-const { findExecutableTargets, isNativePreset } = require("../out/targets.js");
+const { findExecutableTargets, isAndroidPreset, isNativePreset } = require("../out/targets.js");
 
 const root = path.resolve("aspire-fixture");
 const appDirectory = path.join(root, "app", "aspire");
@@ -51,4 +51,12 @@ test("handles inherited custom presets, native host selection and cross builds",
     assert.equal(isNativePreset(fromTriplet({ type: "STRING", value: "wasm32-emscripten" }), "darwin"), false);
     assert.equal(isNativePreset({ name: "custom", cacheVariables: { CMAKE_SYSTEM_NAME: "iOS" } }, "darwin"), false);
     assert.equal(isNativePreset({ name: "local-debug" }, "linux"), true);
+});
+
+test("recognizes Android configure presets by target system, triplet or repository preset name", () => {
+    assert.equal(isAndroidPreset({ name: "x64-android-clang-debug" }), true);
+    assert.equal(isAndroidPreset({ name: "my-release", cacheVariables: { VCPKG_TARGET_TRIPLET: "arm64-android-sdl" } }), true);
+    assert.equal(isAndroidPreset({ name: "custom", cacheVariables: { CMAKE_SYSTEM_NAME: { type: "STRING", value: "Android" } } }), true);
+    assert.equal(isAndroidPreset({ name: "x64-android-clang-debug", cacheVariables: { CMAKE_SYSTEM_NAME: "Linux" } }), false);
+    assert.equal(isAndroidPreset({ name: "arm64-macos-clang-debug" }), false);
 });

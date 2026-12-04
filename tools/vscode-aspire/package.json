@@ -2,7 +2,7 @@
   "name": "vscode-aspire",
   "displayName": "Aspire Run and Debug",
   "description": "Run and debug Aspire applications from their C++ entry points with CMake Tools.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "funnansoftware",
   "private": true,
   "license": "MIT",

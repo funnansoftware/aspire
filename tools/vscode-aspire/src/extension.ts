@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { CMakeToolsExtensionExports } from 'vscode-cmake-tools';
-import { findExecutableTargets, isNativePreset } from './targets';
+import { findExecutableTargets, isAndroidPreset, isNativePreset } from './targets';
 
 const entryPoint = /^[ \t]*(?:auto|int|SDL_AppResult)\s+(?:SDLCALL\s+)?(?:main|SDL_AppInit)\s*\([^;{}]*\)\s*(?:->\s*(?:int|SDL_AppResult)\s*)?(?:try\s*)?\{/m;
 const run = 'aspire.runTarget';
@@ -80,6 +80,16 @@ async function launch(uri: vscode.Uri, command: 'cmake.launchTarget' | 'cmake.de
     }
     const preset = project.configurePreset;
     if (!preset) {
+        return;
+    }
+    if (isAndroidPreset(preset)) {
+        if (vscode.workspace.asRelativePath(uri, false) !== 'app/evford/main.cpp') {
+            void vscode.window.showInformationMessage('Evford is the only Aspire app packaged for Android. Open app/evford/main.cpp to run it, or choose a desktop preset for this app.');
+        } else if (command === 'cmake.debugTarget') {
+            void vscode.window.showInformationMessage('Use Run to launch Evford on an Android emulator. For native debugging, open app/evford/android in Android Studio.');
+        } else {
+            await project.build(['evford-run-emulator']);
+        }
         return;
     }
     if (!isNativePreset(preset)) {

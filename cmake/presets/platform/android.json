@@ -13,7 +13,6 @@
     "configurePresets": [
         {
             "name": "arm64-android-clang-debug",
-            "hidden": true,
             "inherits": [
                 "config-binaryDir",
                 "config-debug",
@@ -25,7 +24,6 @@
         },
         {
             "name": "arm64-android-clang-release",
-            "hidden": true,
             "inherits": [
                 "config-binaryDir",
                 "config-release",
@@ -37,7 +35,6 @@
         },
         {
             "name": "x64-android-clang-debug",
-            "hidden": true,
             "inherits": [
                 "config-binaryDir",
                 "config-debug",
@@ -49,7 +46,6 @@
         },
         {
             "name": "x64-android-clang-release",
-            "hidden": true,
             "inherits": [
                 "config-binaryDir",
                 "config-release",
@@ -63,23 +59,90 @@
     "buildPresets": [
         {
             "name": "arm64-android-clang-debug",
-            "hidden": true,
             "configurePreset": "arm64-android-clang-debug"
         },
         {
             "name": "arm64-android-clang-release",
-            "hidden": true,
             "configurePreset": "arm64-android-clang-release"
         },
         {
             "name": "x64-android-clang-debug",
-            "hidden": true,
             "configurePreset": "x64-android-clang-debug"
         },
         {
             "name": "x64-android-clang-release",
-            "hidden": true,
             "configurePreset": "x64-android-clang-release"
+        },
+        {
+            "name": "android-apk-debug",
+            "configurePreset": "arm64-android-clang-debug",
+            "targets": [
+                "apk-debug"
+            ]
+        },
+        {
+            "name": "android-apk-release",
+            "configurePreset": "arm64-android-clang-release",
+            "targets": [
+                "apk-release"
+            ]
+        },
+        {
+            "name": "android-apk-run",
+            "configurePreset": "arm64-android-clang-debug",
+            "targets": [
+                "apk-run"
+            ]
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "android-apk-debug",
+            "configurePreset": "arm64-android-clang-debug",
+            "filter": {
+                "include": {
+                    "name": "^evford-apk-smoke$"
+                }
+            },
+            "output": {
+                "outputOnFailure": true,
+                "verbosity": "verbose"
+            },
+            "execution": {
+                "noTestsAction": "error"
+            }
+        }
+    ],
+    "workflowPresets": [
+        {
+            "name": "android-apk-debug",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "arm64-android-clang-debug"
+                },
+                {
+                    "type": "build",
+                    "name": "android-apk-debug"
+                },
+                {
+                    "type": "test",
+                    "name": "android-apk-debug"
+                }
+            ]
+        },
+        {
+            "name": "android-apk-release",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "arm64-android-clang-release"
+                },
+                {
+                    "type": "build",
+                    "name": "android-apk-release"
+                }
+            ]
         }
     ]
 }
