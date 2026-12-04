@@ -1,0 +1,12 @@
+diff --git a/src/demangle.cpp b/src/demangle.cpp
+index 01f8fb0..9b84428 100644
+--- a/src/demangle.cpp
++++ b/src/demangle.cpp
+@@ -54,6 +54,7 @@ std::string demangle_symbol(const char *symbol) {
+ #else /************************   gcc, clang, MinGW   ************************/
+ 
+ #include <cxxabi.h>
++#include <stdlib.h>
+ 
+ std::string demangle_symbol(const char *symbol) {
+     std::string result;

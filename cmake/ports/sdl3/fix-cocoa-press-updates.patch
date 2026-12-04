@@ -1,14 +1,14 @@
 --- a/src/video/cocoa/SDL_cocoawindow.h
 +++ b/src/video/cocoa/SDL_cocoawindow.h
-@@ -60,6 +60,7 @@
-     float pendingWindowWarpX, pendingWindowWarpY;
+@@ -61,6 +61,7 @@ typedef enum
      BOOL isDragAreaRunning;
      NSTimer *liveResizeTimer;
+     NSTimer *moveTimer;
 +    NSTimer *pressTimer;
  }
  
  - (BOOL)isTouchFromTrackpad:(NSEvent *)theEvent;
-@@ -80,6 +81,8 @@
+@@ -81,6 +82,8 @@ typedef enum
  - (void)setPendingMoveX:(float)x Y:(float)y;
  - (void)windowDidFinishMoving;
  - (void)onMovingOrFocusClickPendingStateCleared;
@@ -19,7 +19,7 @@
  - (BOOL)windowShouldClose:(id)sender;
 --- a/src/video/cocoa/SDL_cocoawindow.m
 +++ b/src/video/cocoa/SDL_cocoawindow.m
-@@ -137,8 +137,21 @@
+@@ -137,8 +137,21 @@ - (BOOL)canBecomeMainWindow
  - (void)sendEvent:(NSEvent *)event
  {
      id delegate;
@@ -41,20 +41,18 @@
      if ([event type] != NSEventTypeLeftMouseUp) {
          return;
      }
-@@ -825,6 +838,7 @@
+@@ -825,6 +838,7 @@ - (void)listen:(SDL_CocoaWindowData *)data
      isDragAreaRunning = NO;
      pendingWindowWarpX = pendingWindowWarpY = FLT_MAX;
      liveResizeTimer = nil;
 +    pressTimer = nil;
  
-     center = [NSNotificationCenter defaultCenter];
- 
-@@ -1156,8 +1170,44 @@
- {
-     [liveResizeTimer invalidate];
+     const NSTimeInterval interval = 1.0 / 60.0;
+     moveTimer = [NSTimer timerWithTimeInterval:interval
+@@ -1174,6 +1188,42 @@ - (void)windowDidEndLiveResize:(NSNotification *)aNotification
      liveResizeTimer = nil;
-+}
-+
+ }
+ 
 +/* A press on the window's frame, its edges or title bar, is tracked in a loop of AppKit's own until it's let go, and
 + * a press on an edge starts a live resize, and its timer, only once it's moved. Until then the app had no frames,
 + * so the window froze while it was held still. This timer draws them as the live resize timer does, from the press
@@ -83,8 +81,8 @@
 +    }];
 +
 +    [[NSRunLoop currentRunLoop] addTimer:pressTimer forMode:NSRunLoopCommonModes];
- }
- 
++}
++
 +- (void)stopPressUpdates
 +{
 +    [pressTimer invalidate];
