@@ -69,10 +69,10 @@ ENV CMAKE_CXX_STDLIB_MODULES_JSON="/usr/lib/llvm-22/lib/libc++.modules.json"
 # SDL3 is built by vcpkg; install its Linux system dependencies.
 # Cover the default X11, Wayland and IBus features, plus OpenGL/EGL rendering.
 # The sdl3 port's x11 feature turns on Xcursor, XInput2, XFixes, XRandR and
-# XTest. Xcursor isn't a vcpkg dependency, and the port fails to configure
-# without it. The others are, but vcpkg builds them static, and SDL only
-# loads X11 at runtime when it finds every one of them shared, so the
-# system's copies are what keep it from linking them in.
+# XTest, and fails to configure when one is missing. On Linux vcpkg's X11,
+# xkbcommon and Wayland ports are empty and defer to these system packages
+# (unless a triplet sets X_VCPKG_FORCE_VCPKG_X_LIBRARIES), and Xcursor has
+# no vcpkg port at all.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libx11-dev \
     libxft-dev \
