@@ -91,7 +91,7 @@
             "name": "android-apk-run",
             "configurePreset": "arm64-android-clang-debug",
             "targets": [
-                "apk-run"
+                "evford-apk-run"
             ]
         }
     ],
@@ -101,7 +101,7 @@
             "configurePreset": "arm64-android-clang-debug",
             "filter": {
                 "include": {
-                    "name": "^evford-apk-smoke$"
+                    "name": "-apk-smoke$"
                 }
             },
             "output": {

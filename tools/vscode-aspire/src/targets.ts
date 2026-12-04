@@ -56,23 +56,26 @@ function ownsSource(target: CodeModel.Target, projectDirectory: string, filePath
     )) ?? false;
 }
 
-export function findExecutableTargets(
+function findConfiguration(
     model: CodeModel.Content | undefined,
     activeBuildType: string | undefined,
-    filePath: string,
-): string[] {
-    if (!model) {
-        return [];
-    }
-
+): CodeModel.Configuration | undefined {
     const selected = activeBuildType?.toLowerCase();
-    const config = model.configurations.find(candidate => {
+    return model?.configurations.find(candidate => {
         // A single-config generator can leave the configuration name empty.
         if (model.configurations.length === 1 && (!candidate.name || !selected)) {
             return true;
         }
         return candidate.name.toLowerCase() === selected;
     });
+}
+
+export function findExecutableTargets(
+    model: CodeModel.Content | undefined,
+    activeBuildType: string | undefined,
+    filePath: string,
+): string[] {
+    const config = findConfiguration(model, activeBuildType);
     const names = new Set<string>();
     for (const project of config?.projects ?? []) {
         for (const target of project.targets) {
@@ -86,4 +89,24 @@ export function findExecutableTargets(
         }
     }
     return [...names].sort();
+}
+
+// The Android apps built from a source: on Android, aspire_add_executable makes an app a shared library, and adds
+// <app>-run-emulator, which builds its debug APK, installs it on a booted emulator and starts it.
+export function findAndroidApps(
+    model: CodeModel.Content | undefined,
+    activeBuildType: string | undefined,
+    filePath: string,
+): string[] {
+    const config = findConfiguration(model, activeBuildType);
+    const targets = (config?.projects ?? []).flatMap(project => project.targets.map(target => ({ project, target })));
+    const names = new Set(targets.map(({ target }) => target.name));
+    const apps = new Set<string>();
+    for (const { project, target } of targets) {
+        if (target.type === "SHARED_LIBRARY" && names.has(`${target.name}-run-emulator`)
+            && ownsSource(target, project.sourceDirectory, filePath)) {
+            apps.add(target.name);
+        }
+    }
+    return [...apps].sort();
 }

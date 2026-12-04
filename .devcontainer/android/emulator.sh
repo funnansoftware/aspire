@@ -80,4 +80,18 @@ until started; do
     fi
     sleep 2
 done
+# Some seconds after Android has started, SystemUI applies the wallpaper's
+# colours to every app as overlays on the framework's resources. That relaunches
+# running activities too, as the cutout overlay above would, so wait for it. An
+# image whose SystemUI doesn't theme apps never enables them: give it a minute.
+themed() {
+    adb shell cmd overlay list android 2> /dev/null | tr -d '\r' | grep -q '^\[x\] com\.android\.systemui:'
+}
+theme_deadline=$((SECONDS + 60))
+until themed || [ "${SECONDS}" -ge "${theme_deadline}" ]; do
+    sleep 2
+done
+if ! themed; then
+    echo "SystemUI didn't apply its theme overlays within a minute; an app started now may be relaunched." >&2
+fi
 echo "${avd} is running: $(adb get-serialno)"

@@ -11,12 +11,12 @@ project(aspire)
 
 include(CTest)
 include(GNUInstallDirs)
+include(cmake/aspire-executable.cmake)
 include(cmake/aspire-plugin.cmake)
 
 add_subdirectory(src)
 add_subdirectory(app)
 add_subdirectory(plugin)
 
-include(cmake/build-apk.cmake)
 include(cmake/clang-format.cmake)
 include(cmake/clang-tidy.cmake)

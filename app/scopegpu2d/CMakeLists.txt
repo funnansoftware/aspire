@@ -16,22 +16,16 @@ target_sources(scopegpu2d-painter PUBLIC
 )
 target_link_libraries(scopegpu2d-painter PUBLIC scope-glow scope-tessellation scope-typesetter scopegpu-shaders SDL3::SDL3)
 
-add_executable(scopegpu2d main.cpp)
+aspire_add_executable(scopegpu2d main.cpp)
 target_link_libraries(scopegpu2d PRIVATE scopegpu2d-painter SDL3_ttf::SDL3_ttf SDL3::SDL3)
 
-# The readout font is read from next to the executable, with its licence beside it, as scope reads it.
-set(SCOPEGPU2D_FONT_DIR "${CMAKE_SOURCE_DIR}/assets/b612")
-set(SCOPEGPU2D_FONT_FILES
-    "${SCOPEGPU2D_FONT_DIR}/B612Mono-Regular.ttf"
-    "${SCOPEGPU2D_FONT_DIR}/OFL.txt"
+# The readout font is read from fonts under SDL_GetBasePath(), with its licence beside it, as scope reads it.
+aspire_add_assets(scopegpu2d
+    DESTINATION fonts
+    FILES
+        "${CMAKE_SOURCE_DIR}/assets/b612/B612Mono-Regular.ttf"
+        "${CMAKE_SOURCE_DIR}/assets/b612/OFL.txt"
 )
-add_custom_command(TARGET scopegpu2d POST_BUILD
-    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:scopegpu2d>/fonts"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${SCOPEGPU2D_FONT_FILES} "$<TARGET_FILE_DIR:scopegpu2d>/fonts"
-    VERBATIM
-)
-install(TARGETS scopegpu2d RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
-install(FILES ${SCOPEGPU2D_FONT_FILES} DESTINATION "${CMAKE_INSTALL_BINDIR}/fonts")
 
 if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
     # Draws offscreen, so it needs SDL's GPU renderer but no display, as scopegpu's smoke test does: runners with no GPU

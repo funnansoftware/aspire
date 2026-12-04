@@ -8,10 +8,29 @@ test("Run and Debug route to the clicked app using the selected CMake preset", a
     const commands = new Map();
     const desktopCommands = [];
     const folder = { uri: { fsPath: "/aspire" } };
+    // On Android each app is a shared library with a <app>-run-emulator target, in a model that exists once the
+    // project is configured.
+    const app = (name, directory) => [
+        { name, type: "SHARED_LIBRARY", fileGroups: [{ sources: [`/aspire/app/${directory}/main.cpp`] }] },
+        { name: `${name}-run-emulator`, type: "UTILITY" },
+    ];
+    const androidModel = {
+        configurations: [{ name: "Debug", projects: [{ sourceDirectory: "/aspire", targets: [
+            ...app("evford", "evford"),
+            ...app("srd-lite", "srd-lite"),
+            { name: "aspire-exe", type: "EXECUTABLE", fileGroups: [{ sources: ["/aspire/app/aspire/main.cpp"] }] },
+        ] }] }],
+    };
+    let configures = 0;
     const project = {
         useCMakePresets: true,
         configurePreset: { name: "x64-android-clang-debug" },
         build: async targets => builds.push(targets),
+        configure: async () => {
+            configures++;
+            project.codeModel = androidModel;
+        },
+        getActiveBuildType: async () => "Debug",
     };
     const cmake = {
         packageJSON: { version: "1.23.0" },
@@ -41,14 +60,20 @@ test("Run and Debug route to the clicked app using the selected CMake preset", a
 
     const evford = { fsPath: "/aspire/app/evford/main.cpp" };
     await commands.get("aspire.runTarget")(evford);
-    assert.deepEqual(builds, [["evford-run-emulator"]]);
+    assert.equal(configures, 1);
+    await commands.get("aspire.runTarget")({ fsPath: "/aspire/app/srd-lite/main.cpp" });
+    assert.deepEqual(builds, [["evford-run-emulator"], ["srd-lite-run-emulator"]]);
     assert.deepEqual(messages, []);
 
     await commands.get("aspire.debugTarget")(evford);
-    assert.match(messages.pop(), /native debugging.*Android Studio/i);
+    assert.match(messages.pop(), /launch evford.*native debugging.*evford-android.*Android Studio/i);
+    // scope isn't built for Android, and aspire-exe is an executable, not an app with an APK.
     await commands.get("aspire.runTarget")({ fsPath: "/aspire/app/scope/main.cpp" });
-    assert.match(messages.pop(), /only Aspire app packaged for Android/);
-    assert.equal(builds.length, 1);
+    assert.match(messages.pop(), /app\/scope\/main\.cpp isn't part of an app packaged for Android/);
+    await commands.get("aspire.runTarget")({ fsPath: "/aspire/app/aspire/main.cpp" });
+    assert.match(messages.pop(), /isn't part of an app packaged for Android/);
+    assert.equal(builds.length, 2);
+    assert.equal(configures, 1);
     assert.deepEqual(desktopCommands, []);
 
     project.configurePreset = { name: "my-desktop" };
@@ -61,5 +86,5 @@ test("Run and Debug route to the clicked app using the selected CMake preset", a
     await commands.get("aspire.runTarget")(evford);
     await commands.get("aspire.debugTarget")(evford);
     assert.deepEqual(desktopCommands, [["cmake.launchTarget", folder, "evford"], ["cmake.debugTarget", folder, "evford"]]);
-    assert.equal(builds.length, 1);
+    assert.equal(builds.length, 2);
 });
