@@ -120,8 +120,8 @@ its [Android documentation](https://wiki.libsdl.org/SDL3/README-android).
 In the Android devcontainer, with NDK r30 and CMake 4.4.2, the debug and
 unsigned release APKs were built for both ABIs. Every library in them needs only
 libraries the APK packages or Android provides. The debug APK passed the smoke
-test on an arm64 Android 14 (API 34) emulator on the host: SDL started evford's
-native main, and it was drawing its particle field 10 seconds later. The native
-presets build every target for both ABIs. The `x86_64` libraries, physical
-devices, and Android versions other than 14 have not been run yet; neither has
-the in-container emulator, which needs a Linux host with KVM.
+test on an arm64 Android 14 (API 34) emulator on a Mac host, and in CI on an
+x86_64 Android 16 (API 36) emulator in the container: on both, SDL started
+evford's native main, and it was drawing its particle field 10 seconds later.
+The native presets build every target for both ABIs. Physical devices and other
+Android versions have not been run yet.
