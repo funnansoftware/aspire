@@ -1,0 +1,96 @@
+--- a/src/video/cocoa/SDL_cocoawindow.h
++++ b/src/video/cocoa/SDL_cocoawindow.h
+@@ -60,6 +60,7 @@
+     float pendingWindowWarpX, pendingWindowWarpY;
+     BOOL isDragAreaRunning;
+     NSTimer *liveResizeTimer;
++    NSTimer *pressTimer;
+ }
+ 
+ - (BOOL)isTouchFromTrackpad:(NSEvent *)theEvent;
+@@ -80,6 +81,8 @@
+ - (void)setPendingMoveX:(float)x Y:(float)y;
+ - (void)windowDidFinishMoving;
+ - (void)onMovingOrFocusClickPendingStateCleared;
++- (void)startPressUpdates;
++- (void)stopPressUpdates;
+ 
+ // Window delegate functionality
+ - (BOOL)windowShouldClose:(id)sender;
+--- a/src/video/cocoa/SDL_cocoawindow.m
++++ b/src/video/cocoa/SDL_cocoawindow.m
+@@ -137,8 +137,21 @@
+ - (void)sendEvent:(NSEvent *)event
+ {
+     id delegate;
++    SDL3Cocoa_WindowListener *pressed = nil;
++
++    // A press on the window's frame is tracked inside sendEvent, so the app's frames are drawn from a timer until it returns.
++    if ([event type] == NSEventTypeLeftMouseDown) {
++        delegate = [self delegate];
++        if ([delegate isKindOfClass:[SDL3Cocoa_WindowListener class]]) {
++            pressed = delegate;
++            [pressed startPressUpdates];
++        }
++    }
++
+     [super sendEvent:event];
+ 
++    [pressed stopPressUpdates];
++
+     if ([event type] != NSEventTypeLeftMouseUp) {
+         return;
+     }
+@@ -825,6 +838,7 @@
+     isDragAreaRunning = NO;
+     pendingWindowWarpX = pendingWindowWarpY = FLT_MAX;
+     liveResizeTimer = nil;
++    pressTimer = nil;
+ 
+     center = [NSNotificationCenter defaultCenter];
+ 
+@@ -1156,8 +1170,44 @@
+ {
+     [liveResizeTimer invalidate];
+     liveResizeTimer = nil;
++}
++
++/* A press on the window's frame, its edges or title bar, is tracked in a loop of AppKit's own until it's let go, and
++ * a press on an edge starts a live resize, and its timer, only once it's moved. Until then the app had no frames,
++ * so the window froze while it was held still. This timer draws them as the live resize timer does, from the press
++ * on, and stops once the press's tracked. */
++- (void)startPressUpdates
++{
++    const NSTimeInterval interval = 1.0 / 60.0;
++
++    if (pressTimer) {
++        return;
++    }
++
++    pressTimer = [NSTimer timerWithTimeInterval:interval
++                                        repeats:YES
++                                          block:^(NSTimer *unusedTimer)
++    {
++        SDL_CocoaWindowData *data = _data;
++
++        /* Only while AppKit tracks the press, not in a modal loop the app may start on a press of its own, and not
++         * once a live resize has started, whose timer draws its frames. */
++        if (!data || !data.window || [data.nswindow inLiveResize] ||
++            ![[[NSRunLoop currentRunLoop] currentMode] isEqualToString:NSEventTrackingRunLoopMode]) {
++            return;
++        }
++        SDL_OnWindowLiveResizeUpdate(data.window);
++    }];
++
++    [[NSRunLoop currentRunLoop] addTimer:pressTimer forMode:NSRunLoopCommonModes];
+ }
+ 
++- (void)stopPressUpdates
++{
++    [pressTimer invalidate];
++    pressTimer = nil;
++}
++
+ - (void)windowWillMove:(NSNotification *)aNotification
+ {
+     if ([_data.nswindow isKindOfClass:[SDL3Window class]]) {

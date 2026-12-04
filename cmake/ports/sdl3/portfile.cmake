@@ -37,6 +37,10 @@ vcpkg_from_github(
         # top left. While a window's dragged from its left edge, a frame and the window's new size sometimes reach
         # the compositor apart, and pinned, what's along the right edge jumped by the whole step.
         fix-d3d12-swapchain-stretch.patch
+        # aspire: on macOS, a press on a window's frame, an edge or the title bar, draws the app's frames from a
+        # timer while AppKit tracks it, as a live resize does. A press on an edge starts a live resize, and SDL's
+        # timer, only once it's moved, so a window held there without moving froze until it was let go.
+        fix-cocoa-press-updates.patch
 )
 
 string(COMPARE EQUAL "${VCPKG_LIBRARY_LINKAGE}" "static" SDL_STATIC)
