@@ -44,6 +44,23 @@ CVE-2026-5704 makes GNU tar use it, so the image's tar can't extract anything
 under Rosetta. The Dockerfile checks for that while it builds and, if tar fails,
 puts libarchive's `bsdtar` first on `PATH` as `tar`.
 
+## CI
+
+The android workflow, [`.github/workflows/android.yml`](../../.github/workflows/android.yml),
+uses this image on GitHub's `ubuntu-24.04` runners, which have KVM. It keeps the
+image in GHCR as `ghcr.io/funnansoftware/aspire/android-devcontainer`, tagged
+with a hash of the Dockerfile, like the other devcontainers: a run pulls the
+image for the current Dockerfile, and only a Dockerfile change builds and pushes
+a new one. The image is large, so the job first deletes the runner's own
+Android SDK and other unused toolchains.
+
+The job gives the container `/dev/kvm` and runs it as the runner's user. It
+builds every native target with `arm64-android-clang-debug`, builds the debug
+and unsigned release APKs, boots the emulator with `emulator.sh`, and runs the
+smoke test on it, which fails the job if the test was skipped. It uploads both
+APKs, and the smoke test's device log and screenshot even when the job fails.
+Gradle's downloads are cached between runs, like vcpkg's binaries.
+
 ## Open it
 
 VS Code → **Dev Containers: Reopen in Container** → pick **aspire-android**.
@@ -105,9 +122,8 @@ headless emulator and run the test:
 ctest --preset android-apk-debug
 ```
 
-This path hasn't been run yet, for want of a KVM host. The image's emulator
-creates its AVD and has the libraries its headless mode needs, but it hasn't
-booted Android in the container.
+This is how [CI](#ci) runs the test. `emulator.sh` waits up to 300 seconds
+for Android to start; set `EMULATOR_BOOT_TIMEOUT` to change that.
 
 ### Under Docker Desktop on macOS or Windows
 

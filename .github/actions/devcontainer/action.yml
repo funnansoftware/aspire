@@ -17,6 +17,10 @@ inputs:
       image is assembled every run from the GitHub Actions layer cache.
     required: false
     default: ''
+  options:
+    description: Extra `docker run` options, such as `--device /dev/kvm`.
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -71,7 +75,9 @@ runs:
       env:
         BUILD_COMMANDS: ${{ inputs.run }}
         IMAGE_REF: ${{ steps.image.outputs.ref || 'aspire-devcontainer:ci' }}
+        DOCKER_OPTIONS: ${{ inputs.options }}
       run: |
+        read -r -a options <<< "$DOCKER_OPTIONS"
         # Preserve workspace paths and file ownership for caches and artifacts.
         docker run --rm \
           --user "$(id -u):$(id -g)" \
@@ -83,5 +89,6 @@ runs:
           --env VCPKG_ROOT \
           --env VCPKG_DEFAULT_BINARY_CACHE \
           --env VCPKG_BINARY_SOURCES \
+          "${options[@]}" \
           "$IMAGE_REF" \
           bash -euo pipefail -c "$BUILD_COMMANDS"

@@ -72,6 +72,10 @@ RUN mkdir -p /tmp/cmdline-tools "${ANDROID_HOME}/cmdline-tools" \
 # Keep these aligned with app/evford/android/app/build.gradle: compileSdk,
 # buildToolsVersion and ndkVersion. NDK r30 is the first to ship libc++'s std
 # module sources; cmake/android-stdlib.cmake makes them build for Android.
+#
+# sdkmanager leaves the programs it installs executable only by root, and CI
+# runs the container as the runner's user, so let everyone run them. Do it in
+# the same step as the install, so the files aren't copied into another layer.
 ARG ANDROID_PLATFORM=android-36
 ARG ANDROID_BUILD_TOOLS=36.0.0
 ARG ANDROID_NDK=30.0.16248370
@@ -81,6 +85,11 @@ RUN yes | sdkmanager --licenses > /dev/null \
         "build-tools;${ANDROID_BUILD_TOOLS}" \
         "platform-tools" \
         "ndk;${ANDROID_NDK}" \
+    && chmod -R go+X \
+        "${ANDROID_HOME}/platforms" \
+        "${ANDROID_HOME}/build-tools" \
+        "${ANDROID_HOME}/platform-tools" \
+        "${ANDROID_HOME}/ndk" \
     && rm -rf "${ANDROID_HOME}/.temp" /root/.android/cache
 ENV ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/${ANDROID_NDK}"
 
@@ -112,5 +121,6 @@ RUN if [ "${ANDROID_EMULATOR}" = true ]; then \
             libxtst6 \
         && rm -rf /var/lib/apt/lists/* \
         && sdkmanager --install "emulator" "${ANDROID_SYSTEM_IMAGE}" \
+        && chmod -R go+X "${ANDROID_HOME}/emulator" "${ANDROID_HOME}/system-images" \
         && rm -rf "${ANDROID_HOME}/.temp" /root/.android/cache; \
     fi

@@ -46,20 +46,34 @@ fi
 
 log="/tmp/emulator-${avd}.log"
 echo "Starting ${avd}; its output is in ${log}"
+# -no-metrics answers the emulator's metrics question, which it says will
+# become a prompt that blocks.
 setsid emulator -avd "${avd}" -no-window -no-audio -no-boot-anim -no-snapshot \
-    -gpu swiftshader_indirect -accel on > "${log}" 2>&1 < /dev/null &
+    -no-metrics -gpu swiftshader_indirect -accel on > "${log}" 2>&1 < /dev/null &
 emulator_pid=$!
+
+# Shows the end of the emulator's output, which is lost with the container in CI.
+fail() {
+    echo "$1 The end of ${log}:" >&2
+    tail -n 40 "${log}" >&2
+    exit 1
+}
+
+# Android reports it has started before its package manager can install apps,
+# so wait for both.
+started() {
+    [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] \
+        && adb shell pm path android > /dev/null 2>&1
+}
 
 adb start-server > /dev/null
 deadline=$((SECONDS + timeout_seconds))
-until [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; do
+until started; do
     if ! kill -0 "${emulator_pid}" 2> /dev/null; then
-        echo "The emulator exited before Android started. See ${log}." >&2
-        exit 1
+        fail "The emulator exited before Android started."
     fi
     if [ "${SECONDS}" -ge "${deadline}" ]; then
-        echo "Android didn't finish starting within ${timeout_seconds} seconds. See ${log}." >&2
-        exit 1
+        fail "Android didn't finish starting within ${timeout_seconds} seconds."
     fi
     sleep 2
 done
