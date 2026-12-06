@@ -14,9 +14,10 @@ aspire_add_assets(srd-lite DIRECTORIES config database)
 On Android the app is a shared library, `libsrd-lite.so`, which SDL's Java
 activity loads and runs from the `SDL_main` that `<SDL3/SDL_main.h>` makes of
 the app's `main` or callbacks. The APK includes `arm64-v8a` and `x86_64`
-libraries and targets Android 5.0 (API 21) or newer. An app whose dependencies
-don't build for Android, such as `scope` with SDL_ttf, returns before it calls
-`aspire_add_executable`.
+libraries and targets Android 5.0 (API 21) or newer. Every app in `app` is
+packaged: evford, srd-lite, scope, scopegpu, scopegpu2d, and aspire, which loads
+plugins. An app whose dependencies don't build for Android returns before it
+calls `aspire_add_executable`, and isn't packaged.
 
 The application ID, the label the launcher shows and the version default to the
 app's name: `org.aspire.evford` and `Evford` for `evford`, or
@@ -138,7 +139,9 @@ installs and launches its debug APK on an available emulator.
 `<name>-apk-run` leaves the app running on the device. Set `ANDROID_SERIAL` when
 more than one device is connected. Each app's smoke test, `<name>-apk-smoke`,
 installs its debug APK, starts it, and checks that the app's native main is
-still running 10 seconds later without a crash. It saves the device log and a
+still running 10 seconds later without a crash, or, for an app that runs to the
+end, such as aspire, that it wrote what it should and finished; see
+[Apps that run to the end](#apps-that-run-to-the-end). It saves the device log and a
 screenshot to `build/arm64-android-clang-debug/<name>-apk-smoke/`, and is
 skipped when adb has no device. The apps' tests share the device, so they run
 one at a time.
@@ -186,6 +189,55 @@ distributing it. The project is generated again each time the build is
 configured, so change the templates in [`project`](project), or the options to
 `aspire_add_executable`, rather than the generated files.
 
+## Apps that run to the end
+
+Most apps keep a window open until they're closed. An app that does its work
+and exits, such as `aspire`, which loads its plugins and reports how many it
+loaded, says what it writes when it succeeds with `ANDROID_EXIT_MESSAGE`, a
+regular expression:
+
+```cmake
+aspire_add_executable(aspire-exe ANDROID_PLUGINS ANDROID_EXIT_MESSAGE "Loaded [1-9][0-9]* plugin" main.cpp)
+```
+
+Its smoke test passes when the app writes a line matching it and its native
+main finishes without a crash, within 10 seconds. `<name>-apk-run` and
+`<name>-run-emulator`, which VS Code's **Run** builds, wait for it to finish and
+print what it wrote.
+
+## Standard output and errors
+
+Android sends a native app's standard output and standard error nowhere, so
+[`StandardStreams.cpp`](StandardStreams.cpp), which `aspire_add_executable`
+adds to every Android app, sends them to the device log as the app's library
+loads, a line at a time, tagged with the app's name: standard output as
+information, and standard error as warnings. See an app's with:
+
+```sh
+adb logcat -s srd-lite
+```
+
+## Plugins
+
+`ANDROID_PLUGINS` packages every plugin added with `aspire_add_plugin` in the
+app's APK, staged with its library for every ABI. Android installs an APK's
+libraries only when their names start with `lib`, so on Android a plugin is
+named `libaspire.plugin.<name>.so`, and `aspire::core::PluginLoader` looks for
+that name there. The APK installs its libraries as files, and
+`AspireActivity` names their directory, the app's native library directory, in
+`ASPIRE_ANDROID_LIBRARY_DIRECTORY`; aspire loads its plugins from there.
+
+## GPU apps
+
+scopegpu and scopegpu2d draw with SDL's GPU API, which uses Vulkan on Android,
+so they need a device or emulator with Vulkan. Their shaders are compiled to
+SPIR-V at build time by glslang and SPIRV-Cross, which vcpkg builds for the
+machine running the build. vcpkg only finds tools it built for that machine when
+the build names its triplet, so
+[`cmake/android-toolchain.cmake`](../android-toolchain.cmake) sets
+`VCPKG_HOST_TRIPLET` to the one vcpkg chooses by default, such as `arm64-osx` or
+`x64-linux`, unless it's already set.
+
 ## `import std` on Android
 
 The NDK ships the `std` module sources but not the `modules.json` CMake needs
@@ -199,8 +251,9 @@ describes what it changes.
 
 ## SDL dependency
 
-vcpkg installs SDL for each ABI's build from the repository's manifest, as it
-does on desktop and WebAssembly: SDL's version, source checksum, patches, and
+vcpkg installs SDL, and SDL_ttf with FreeType and HarfBuzz for the scope apps'
+text, for each ABI's build from the repository's manifest, as it does on desktop
+and WebAssembly: SDL's version, source checksum, patches, and
 binary cache are managed by the pinned vcpkg checkout. The overlay triplets in
 `cmake/triplets` build shared libraries for `arm64-v8a` and `x86_64` at API 21,
 and SDL's Java JAR, which the APK's Java code is compiled against. SDL's Java
@@ -228,3 +281,10 @@ library came from the build of the other ABI, passed the smoke test too. The
 `android-apk-release` workflow built evford's and srd-lite's unsigned release
 APKs, with both ABIs, in a new build directory. x86_64 devices, physical devices
 and other Android versions haven't been run with this build yet.
+
+With every app packaged, on a Mac host with NDK r30 and CMake 4.4.3, the debug
+APKs of all six apps passed the smoke test on an arm64 Android 14 (API 34)
+emulator. scope, scopegpu and scopegpu2d drew the scope with its text and glow,
+scopegpu on Vulkan, and aspire loaded the demo plugin from the app's native
+library directory and wrote how many it loaded. Every library in the scope apps'
+APKs needs only libraries the APK packages or Android provides.

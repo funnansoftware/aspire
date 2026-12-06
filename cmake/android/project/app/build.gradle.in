@@ -51,6 +51,14 @@ android {
     buildFeatures {
         buildConfig false
     }
+
+    // Install the libraries as files in the app's native library directory, rather than loading them from the APK, so
+    // an app finds the plugins it packages by listing that directory. It's AGP's default below minSdk 23 anyway.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
 }
 
 // Name the APKs after the app, as <app>-debug.apk and <app>-release-unsigned.apk, rather than after this module.

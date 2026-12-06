@@ -16,6 +16,8 @@ Adds an app, built and installed as each platform runs it.
                         [ANDROID_LABEL <label>]
                         [ANDROID_VERSION_CODE <code>]
                         [ANDROID_VERSION_NAME <version>]
+                        [ANDROID_PLUGINS]
+                        [ANDROID_EXIT_MESSAGE <regex>]
                         [<source>...])
 
 The target is ``<name>``. Add more sources or libraries to it as to any other target.
@@ -44,26 +46,42 @@ The target is ``<name>``. Add more sources or libraries to it as to any other ta
   ``Srd Lite``, which the launcher shows. ``ANDROID_VERSION_CODE`` defaults to 1, and ``ANDROID_VERSION_NAME`` to
   ``PROJECT_VERSION``, or ``0.1.0`` without one.
 
+  ``ANDROID_PLUGINS`` packages every plugin added with ``aspire_add_plugin``, before or after this call, in the APK's
+  native libraries, which Android installs in the app's native library directory. ``ANDROID_EXIT_MESSAGE`` is for an
+  app that runs to the end and exits, such as a command-line tool: its smoke test passes when the app writes a line
+  matching ``<regex>`` and finishes without crashing, rather than when it keeps running, and ``<name>-apk-run`` and
+  ``<name>-run-emulator`` wait for it to finish and print what it wrote.
+
+  An Android app's standard output and standard error go to the device log, a line at a time, tagged with its name.
+
 Include this file before adding any app. An app whose dependencies don't build for a platform should skip it before
 calling this.
 #]=======================================================================]
 function(aspire_add_executable name)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "ANDROID_PACKAGE;ANDROID_LABEL;ANDROID_VERSION_CODE;ANDROID_VERSION_NAME"
-                          "")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "ANDROID_PLUGINS"
+                          "ANDROID_PACKAGE;ANDROID_LABEL;ANDROID_VERSION_CODE;ANDROID_VERSION_NAME;ANDROID_EXIT_MESSAGE" "")
     if(arg_KEYWORDS_MISSING_VALUES)
         message(FATAL_ERROR "aspire_add_executable: ${arg_KEYWORDS_MISSING_VALUES} for ${name} needs a value.")
     endif()
 
     if(ANDROID)
-        # The startup code makes the directory AspireActivity copies the app's assets into the working one.
+        # The startup code makes the directory AspireActivity copies the app's assets into the working one, and sends
+        # standard output and standard error to the device log.
         add_library(${name} SHARED ${arg_UNPARSED_ARGUMENTS}
-                    "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/android/AssetDirectory.cpp")
+                    "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/android/AssetDirectory.cpp"
+                    "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/android/StandardStreams.cpp")
+        target_compile_definitions(${name} PRIVATE "ASPIRE_ANDROID_LOG_TAG=\"${name}\"")
+        target_link_libraries(${name} PRIVATE log)
         _aspire_android_stage_libraries(${name})
+        if(arg_ANDROID_PLUGINS)
+            _aspire_android_package_plugins(${name})
+        endif()
 
-        # A build of another ABI, from cmake/aspire-android.cmake, only stages the library.
+        # A build of another ABI, from cmake/aspire-android.cmake, only stages the libraries.
         if(NOT ASPIRE_ANDROID_ABI_BUILD)
             _aspire_android_add_package(${name} "${arg_ANDROID_PACKAGE}" "${arg_ANDROID_LABEL}"
-                                        "${arg_ANDROID_VERSION_CODE}" "${arg_ANDROID_VERSION_NAME}")
+                                        "${arg_ANDROID_VERSION_CODE}" "${arg_ANDROID_VERSION_NAME}"
+                                        "${arg_ANDROID_EXIT_MESSAGE}")
         endif()
         return()
     endif()

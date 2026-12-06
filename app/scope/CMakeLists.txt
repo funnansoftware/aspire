@@ -1,8 +1,3 @@
-if(ANDROID)
-    # scope targets desktop and the web, and SDL_ttf isn't built for Android; see vcpkg.json.
-    return()
-endif()
-
 find_package(SDL3 3.4 CONFIG REQUIRED)
 find_package(SDL3_ttf CONFIG REQUIRED)
 

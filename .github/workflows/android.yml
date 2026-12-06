@@ -85,11 +85,18 @@ jobs:
             touch .cache/gradle-complete
             EMULATOR_BOOT_TIMEOUT=600 .devcontainer/android/emulator.sh
             ctest --preset android-apk-debug
-            # CTest passes a skipped test, so check the smoke test ran on the emulator.
-            if [ ! -s build/arm64-android-clang-debug/evford-apk-smoke/logcat.txt ]; then
-              echo "::error::The APK smoke test didn't run on the emulator."
+            # CTest passes a skipped test, so check every app's smoke test ran on the emulator.
+            apps=$(ctest --preset android-apk-debug -N | sed -n 's/.*Test *#[0-9]*: \(.*\)-apk-smoke$/\1/p')
+            if [ -z "$apps" ]; then
+              echo "::error::There are no APK smoke tests."
               exit 1
             fi
+            for app in $apps; do
+              if [ ! -s "build/arm64-android-clang-debug/$app-apk-smoke/logcat.txt" ]; then
+                echo "::error::$app's APK smoke test didn't run on the emulator."
+                exit 1
+              fi
+            done
 
       # Keep what vcpkg built even when a later step, such as the emulator, fails,
       # so the next attempt doesn't build it all again.

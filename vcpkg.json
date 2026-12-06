@@ -30,7 +30,7 @@
             "features": [
                 "tools"
             ],
-            "platform": "!android & !emscripten"
+            "platform": "!emscripten"
         },
         "gtest",
         "nameof",
@@ -39,13 +39,12 @@
             "name": "sdl3-ttf",
             "features": [
                 "harfbuzz"
-            ],
-            "platform": "!android"
+            ]
         },
         {
             "name": "spirv-cross",
             "host": true,
-            "platform": "!android & !emscripten"
+            "platform": "!emscripten"
         },
         "dylib"
     ],

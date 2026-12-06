@@ -64,9 +64,11 @@ function(_aspire_android_stage_libraries target)
         "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/$<$<CONFIG:Debug>:debug/>lib"
         "${CMAKE_SYSROOT}/usr/lib/${CMAKE_LIBRARY_ARCHITECTURE}"
     )
+    # The app's library first, then any the app loads itself, such as plugins, which _aspire_android_package_plugins
+    # adds.
     add_custom_target(${target}-android-libraries
         COMMAND "${CMAKE_COMMAND}"
-            "-DLIBRARY=$<TARGET_FILE:${target}>"
+            "-DLIBRARIES=$<TARGET_FILE:${target}>;$<TARGET_GENEX_EVAL:${target},$<TARGET_PROPERTY:${target},_ASPIRE_ANDROID_LIBRARIES>>"
             "-DREADELF=${CMAKE_READELF}"
             "-DSEARCH_PATH=${_search_path}"
             "-DOUTPUT_DIR=${_staging}/libs/${target}/${ANDROID_ABI}"
@@ -80,6 +82,26 @@ function(_aspire_android_stage_libraries target)
         add_custom_target(aspire-android-libraries)
     endif()
     add_dependencies(aspire-android-libraries ${target}-android-libraries)
+endfunction()
+
+# Stages every plugin aspire_add_plugin adds, before or after this is called, with <target>'s library, so its APK installs
+# them in the app's native library directory, where aspire::core::PluginLoader finds them on Android. Plugins are
+# usually added after the apps that load them, so this waits until the top-level directory is done.
+function(_aspire_android_package_plugins target)
+    # A deferred call reads its arguments' variables when it runs, so put the target's name in it now.
+    cmake_language(EVAL CODE
+        "cmake_language(DEFER DIRECTORY [[${CMAKE_SOURCE_DIR}]] CALL _aspire_android_stage_plugins [[${target}]])")
+endfunction()
+
+function(_aspire_android_stage_plugins target)
+    get_property(_plugins GLOBAL PROPERTY ASPIRE_PLUGIN_TARGETS)
+    if(NOT _plugins)
+        message(WARNING "${target} packages plugins, but no plugin was added with aspire_add_plugin.")
+    endif()
+    foreach(_plugin IN LISTS _plugins)
+        set_property(TARGET ${target} APPEND PROPERTY _ASPIRE_ANDROID_LIBRARIES "$<TARGET_FILE:${_plugin}>")
+        add_dependencies(${target}-android-libraries ${_plugin})
+    endforeach()
 endfunction()
 
 # Records assets for <target>'s APK, for <target>-android-assets to stage: each source, a file or a directory, goes into
@@ -189,8 +211,9 @@ function(_aspire_android_add_abi_builds out)
 endfunction()
 
 # Generates the Gradle project that packages <target>, and adds its APK targets and smoke test. An empty package,
-# label, version code or version name takes its default, as aspire_add_executable describes.
-function(_aspire_android_add_package target package label version_code version_name)
+# label, version code or version name takes its default, as aspire_add_executable describes. An exit message is
+# ANDROID_EXIT_MESSAGE's regular expression, for an app that runs to the end; empty for one that keeps running.
+function(_aspire_android_add_package target package label version_code version_name exit_message)
     # The SDK platform and build tools the projects compile against. Keep them aligned with ANDROID_PLATFORM and
     # ANDROID_BUILD_TOOLS in .devcontainer/android/Dockerfile.
     set(_compile_sdk 36)
@@ -417,7 +440,11 @@ set(DESTINATIONS [==[$<TARGET_PROPERTY:${target},_ASPIRE_ASSET_DESTINATIONS>]==]
         "-DAPK=${_project}/app/build/outputs/apk/debug/${target}-debug.apk"
         "-DPACKAGE=${package}"
         -DACTIVITY=.AspireActivity
+        "-DLOG_TAG=${target}"
     )
+    if(NOT exit_message STREQUAL "")
+        list(APPEND _run_apk "-DEXIT_MESSAGE=${exit_message}")
+    endif()
     set(_run_apk_script "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/run-apk.cmake")
 
     # Builds the debug APK, installs it on the device or emulator adb is connected
@@ -438,8 +465,9 @@ set(DESTINATIONS [==[$<TARGET_PROPERTY:${target},_ASPIRE_ASSET_DESTINATIONS>]==]
     )
     add_dependencies(${target}-run-emulator ${target}-apk-debug)
 
-    # Installs the debug APK, starts the app, and checks it keeps running. It's
-    # skipped when nothing is connected. The release APK is unsigned, so it can't be
+    # Installs the debug APK, starts the app, and checks it keeps running, or, with
+    # an exit message, that it writes it and finishes. It's skipped when nothing is
+    # connected. The release APK is unsigned, so it can't be
     # installed. The apps' tests share the device, so they run one at a time.
     if(BUILD_TESTING)
         add_test(NAME ${target}-apk-smoke

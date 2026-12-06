@@ -1,6 +1,6 @@
 # scopegpu draws scope's picture with SDL's GPU API and shaders of its own, rather than with SDL's renderer, so the two
-# can be compared. SDL has no GPU backend on the web, and scope isn't built for Android.
-if(ANDROID OR EMSCRIPTEN)
+# can be compared. SDL has no GPU backend on the web. On Android it draws with Vulkan, from the SPIR-V shaders.
+if(EMSCRIPTEN)
     return()
 endif()
 
