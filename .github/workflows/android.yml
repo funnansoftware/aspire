@@ -49,8 +49,12 @@ jobs:
         with:
           bootstrap: 'false'
 
+      # Restored and saved in separate steps so that a failed emulator run or smoke
+      # test still saves what Gradle downloaded. Without a saved cache every run
+      # resolves the Android Gradle plugin from Maven Central, which rate-limits.
       - name: Restore Gradle caches
-        uses: actions/cache@v4
+        id: gradle-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             .cache/gradle/caches
@@ -77,6 +81,8 @@ jobs:
             # Stop the Gradle daemon to give its memory to the emulator. Any app's
             # generated wrapper stops it: they all run the same Gradle.
             build/arm64-android-clang-debug/app/evford/evford-android/gradlew --stop
+            # Every APK built, so Gradle's caches are complete and safe to save.
+            touch .cache/gradle-complete
             EMULATOR_BOOT_TIMEOUT=600 .devcontainer/android/emulator.sh
             ctest --preset android-apk-debug
             # CTest passes a skipped test, so check the smoke test ran on the emulator.
@@ -89,6 +95,17 @@ jobs:
       # so the next attempt doesn't build it all again.
       - uses: ./.github/actions/save-vcpkg
         if: ${{ !cancelled() }}
+
+      # Cache entries are immutable, so don't save one that Gradle stopped filling
+      # partway, such as after a failed download.
+      - name: Save Gradle caches
+        if: ${{ !cancelled() && steps.gradle-cache.outputs.cache-hit != 'true' && hashFiles('.cache/gradle-complete') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cache/gradle/caches
+            .cache/gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
       - uses: actions/upload-artifact@v4
         with:
