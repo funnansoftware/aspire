@@ -1,19 +1,21 @@
-# Stages an Android app's library for its APK: copies LIBRARY, and every shared
-# library it needs that's in SEARCH_PATH, such as vcpkg's SDL and the NDK's
+# Stages an Android app's libraries for its APK: copies LIBRARIES, the app's
+# library and any it loads itself, such as plugins, and every shared library
+# they need that's in SEARCH_PATH, such as vcpkg's SDL and the NDK's
 # libc++_shared.so, to OUTPUT_DIR, and removes anything else there. The
-# libraries it needs that aren't in SEARCH_PATH, such as libc and liblog, are
+# libraries they need that aren't in SEARCH_PATH, such as libc and liblog, are
 # Android's own.
 #
-#   cmake -DLIBRARY=<lib.so> -DREADELF=<llvm-readelf> -DSEARCH_PATH=<dir;...>
+#   cmake -DLIBRARIES=<lib.so;...> -DREADELF=<llvm-readelf> -DSEARCH_PATH=<dir;...>
 #         -DOUTPUT_DIR=<dir> -P stage-libraries.cmake
 cmake_minimum_required(VERSION 4.4)
 
 if(NOT EXISTS "${READELF}")
-    message(FATAL_ERROR "Can't read ${LIBRARY}'s dependencies without llvm-readelf; CMAKE_READELF is \"${READELF}\".")
+    message(FATAL_ERROR "Can't read ${LIBRARIES}'s dependencies without llvm-readelf; CMAKE_READELF is \"${READELF}\".")
 endif()
 
 file(MAKE_DIRECTORY "${OUTPUT_DIR}")
-set(_queue "${LIBRARY}")
+set(_queue "${LIBRARIES}")
+list(REMOVE_ITEM _queue "")
 set(_staged "")
 while(_queue)
     list(POP_FRONT _queue _library)

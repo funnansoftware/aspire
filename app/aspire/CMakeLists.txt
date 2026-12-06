@@ -5,6 +5,21 @@ if(NOT ASPIRE_PLUGINS_SUPPORTED)
     return()
 endif()
 
+if(ANDROID)
+    # The APK packages every plugin, in the app's native library directory, where it loads them from. It prints how many
+    # it loaded and exits, so its smoke test checks it loaded one.
+    find_package(SDL3 3.4 CONFIG REQUIRED)
+    aspire_add_executable(${PROJECT_NAME}
+        ANDROID_PACKAGE org.aspire.aspire
+        ANDROID_LABEL Aspire
+        ANDROID_PLUGINS
+        ANDROID_EXIT_MESSAGE "Loaded [1-9][0-9]* plugin"
+        main.cpp
+    )
+    target_link_libraries(${PROJECT_NAME} PRIVATE aspire-core SDL3::SDL3)
+    return()
+endif()
+
 add_executable(${PROJECT_NAME})
 
 target_sources(${PROJECT_NAME} PRIVATE

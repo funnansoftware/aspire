@@ -43,6 +43,7 @@ Adds a plugin library that ``aspire::core::PluginLoader`` can load.
 
 - The target is ``aspire-plugin-demo``. Add more sources or libraries to it as to any other target.
 - The file is ``aspire.plugin.demo`` with the platform's library suffix and no ``lib`` prefix, as the loader requires.
+  On Android it's ``libaspire.plugin.demo.so``: an APK installs only libraries whose names start with ``lib``.
 - The export header is ``<aspire/plugin/demo/Export.hxx>``, private to the plugin, and defines
   ``ASPIRE_PLUGIN_DEMO_EXPORT``. Symbols are hidden unless marked with it, so the loader's hooks must be::
 
@@ -52,7 +53,9 @@ Adds a plugin library that ``aspire::core::PluginLoader`` can load.
     extern "C" ASPIRE_PLUGIN_DEMO_EXPORT auto OnPluginUnload(aspire::core::ObjectFactory& factory) -> void;
 
 The plugin links ``aspire-core``, is built into ``ASPIRE_PLUGIN_OUTPUT_DIRECTORY`` and installed into
-``ASPIRE_PLUGIN_INSTALL_DIRECTORY``. Where ``ASPIRE_PLUGINS_SUPPORTED`` is off, as with Emscripten, no target is added.
+``ASPIRE_PLUGIN_INSTALL_DIRECTORY``. Its target is added to the global property ``ASPIRE_PLUGIN_TARGETS``, which an app
+added with ``aspire_add_executable(... ANDROID_PLUGINS)`` packages in its APK. Where ``ASPIRE_PLUGINS_SUPPORTED`` is off,
+as with Emscripten, no target is added.
 #]=======================================================================]
 function(aspire_add_plugin name)
     if(NOT name MATCHES "^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -85,11 +88,17 @@ function(aspire_add_plugin name)
 
     set_target_properties(${_target} PROPERTIES
         OUTPUT_NAME "aspire.plugin.${name}"
-        PREFIX ""
         CXX_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN ON
         LIBRARY_OUTPUT_DIRECTORY "${ASPIRE_PLUGIN_OUTPUT_DIRECTORY}"
     )
+
+    # Android installs only an APK's libraries named lib*.so, so keep the prefix there.
+    if(NOT ANDROID)
+        set_target_properties(${_target} PROPERTIES PREFIX "")
+    endif()
+
+    set_property(GLOBAL APPEND PROPERTY ASPIRE_PLUGIN_TARGETS ${_target})
 
     install(TARGETS ${_target}
         LIBRARY DESTINATION "${ASPIRE_PLUGIN_INSTALL_DIRECTORY}"

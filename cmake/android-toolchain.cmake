@@ -80,6 +80,24 @@ if(DEFINED ENV{JAVA_HOME} AND NOT EXISTS "$ENV{JAVA_HOME}/bin/java" AND NOT EXIS
     endif()
 endif()
 
+# vcpkg builds host tools, such as scopegpu's shader compilers, for the host triplet, but only searches its tools when
+# that triplet is named. Name the one vcpkg picks for this machine by default, as the desktop presets do for theirs.
+if(NOT VCPKG_HOST_TRIPLET)
+    string(TOLOWER "${CMAKE_HOST_SYSTEM_PROCESSOR}" _aspire_host_processor)
+    if(_aspire_host_processor MATCHES "^(arm64|aarch64)$")
+        set(_aspire_host_arch arm64)
+    else()
+        set(_aspire_host_arch x64)
+    endif()
+    if(CMAKE_HOST_APPLE)
+        set(VCPKG_HOST_TRIPLET "${_aspire_host_arch}-osx")
+    elseif(CMAKE_HOST_WIN32)
+        set(VCPKG_HOST_TRIPLET "${_aspire_host_arch}-windows")
+    else()
+        set(VCPKG_HOST_TRIPLET "${_aspire_host_arch}-linux")
+    endif()
+endif()
+
 set(ENV{ANDROID_HOME} "${_aspire_sdk}")
 set(ENV{ANDROID_NDK_HOME} "${_aspire_ndk}")
 if(_aspire_jdk)

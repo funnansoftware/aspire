@@ -16,9 +16,12 @@ test("Run and Debug route to the clicked app using the selected CMake preset", a
     ];
     const androidModel = {
         configurations: [{ name: "Debug", projects: [{ sourceDirectory: "/aspire", targets: [
+            ...app("aspire-exe", "aspire"),
             ...app("evford", "evford"),
+            ...app("scope", "scope"),
+            ...app("scopegpu", "scopegpu"),
+            ...app("scopegpu2d", "scopegpu2d"),
             ...app("srd-lite", "srd-lite"),
-            { name: "aspire-exe", type: "EXECUTABLE", fileGroups: [{ sources: ["/aspire/app/aspire/main.cpp"] }] },
         ] }] }],
     };
     let configures = 0;
@@ -61,18 +64,25 @@ test("Run and Debug route to the clicked app using the selected CMake preset", a
     const evford = { fsPath: "/aspire/app/evford/main.cpp" };
     await commands.get("aspire.runTarget")(evford);
     assert.equal(configures, 1);
-    await commands.get("aspire.runTarget")({ fsPath: "/aspire/app/srd-lite/main.cpp" });
-    assert.deepEqual(builds, [["evford-run-emulator"], ["srd-lite-run-emulator"]]);
+    for (const directory of ["srd-lite", "scope", "scopegpu", "scopegpu2d", "aspire"]) {
+        await commands.get("aspire.runTarget")({ fsPath: `/aspire/app/${directory}/main.cpp` });
+    }
+    assert.deepEqual(builds, [
+        ["evford-run-emulator"],
+        ["srd-lite-run-emulator"],
+        ["scope-run-emulator"],
+        ["scopegpu-run-emulator"],
+        ["scopegpu2d-run-emulator"],
+        ["aspire-exe-run-emulator"],
+    ]);
     assert.deepEqual(messages, []);
 
     await commands.get("aspire.debugTarget")(evford);
     assert.match(messages.pop(), /launch evford.*native debugging.*evford-android.*Android Studio/i);
-    // scope isn't built for Android, and aspire-exe is an executable, not an app with an APK.
-    await commands.get("aspire.runTarget")({ fsPath: "/aspire/app/scope/main.cpp" });
-    assert.match(messages.pop(), /app\/scope\/main\.cpp isn't part of an app packaged for Android/);
-    await commands.get("aspire.runTarget")({ fsPath: "/aspire/app/aspire/main.cpp" });
-    assert.match(messages.pop(), /isn't part of an app packaged for Android/);
-    assert.equal(builds.length, 2);
+    // An app whose CMakeLists.txt skips Android isn't in the Android build.
+    await commands.get("aspire.runTarget")({ fsPath: "/aspire/app/desktop-only/main.cpp" });
+    assert.match(messages.pop(), /app\/desktop-only\/main\.cpp isn't part of an app packaged for Android/);
+    assert.equal(builds.length, 6);
     assert.equal(configures, 1);
     assert.deepEqual(desktopCommands, []);
 
@@ -86,5 +96,5 @@ test("Run and Debug route to the clicked app using the selected CMake preset", a
     await commands.get("aspire.runTarget")(evford);
     await commands.get("aspire.debugTarget")(evford);
     assert.deepEqual(desktopCommands, [["cmake.launchTarget", folder, "evford"], ["cmake.debugTarget", folder, "evford"]]);
-    assert.equal(builds.length, 2);
+    assert.equal(builds.length, 6);
 });

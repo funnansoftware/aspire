@@ -82,7 +82,7 @@ test("maps a source to the Android apps that have a run target, by their librari
     const evfordSource = path.join(evford, "main.cpp");
     assert.deepEqual(findAndroidApps(model, "Debug", evfordSource), ["evford", "evford-copy"]);
     assert.deepEqual(findAndroidApps(model, "Debug", path.join(root, "app", "srd-lite", "main.cpp")), ["srd-lite"]);
-    assert.deepEqual(findAndroidApps(model, "Debug", path.join(root, "app", "scope", "main.cpp")), []);
+    assert.deepEqual(findAndroidApps(model, "Debug", path.join(root, "app", "desktop-only", "main.cpp")), []);
     assert.deepEqual(findAndroidApps(model, "Release", evfordSource), []);
     assert.deepEqual(findAndroidApps(undefined, "Debug", evfordSource), []);
 });

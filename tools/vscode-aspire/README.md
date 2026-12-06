@@ -26,7 +26,7 @@ If the links are hidden, check that VS Code's `editor.codeLens` setting is enabl
 2. In VS Code, run **CMake: Select Configure Preset** and select
    `arm64-android-clang-debug` or `x64-android-clang-debug`.
 3. Open an app's `main.cpp`, such as `app/srd-lite/main.cpp`, and click **Run**
-   above `SDL_AppInit`.
+   above `SDL_AppInit`, or above `main` in `app/aspire/main.cpp`.
 
 Run works for every app that `aspire_add_executable` packages for Android: it
 finds the app that the file belongs to in CMake Tools' code model, and builds
@@ -36,9 +36,13 @@ emulator automatically even if a phone is also connected. To prefer a specific
 running emulator, set `ANDROID_SERIAL` in the environment used by CMake Tools.
 The APK includes both ARM64 and x86-64.
 
-An app whose `CMakeLists.txt` skips Android, such as `scope`, shows a message
-instead. **Debug** launches desktop debugging sessions; on Android it says how to
-debug the app from Android Studio.
+Every app in `app` is packaged for Android. An app that runs to the end rather
+than keeping a window open, such as `aspire`, which loads its plugins and
+exits, prints what it wrote in the build's output when it finishes. A `main.cpp`
+that isn't part of an app packaged for Android, such as one whose
+`CMakeLists.txt` skips Android, shows a message instead. **Debug** launches
+desktop debugging sessions; on Android it says how to debug the app from
+Android Studio.
 
 ## Develop and package
 

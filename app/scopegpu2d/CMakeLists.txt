@@ -1,7 +1,7 @@
 # scopegpu2d draws scope's picture with SDL's 2D renderer, as scope does, but on SDL's GPU renderer with scopegpu's
 # shaders for the glow and the backdrop, set on the renderer's draws as custom render state. It needs an SDL_GPU backend,
-# which the web doesn't have, and scope isn't built for Android.
-if(ANDROID OR EMSCRIPTEN)
+# which the web doesn't have.
+if(EMSCRIPTEN)
     return()
 endif()
 

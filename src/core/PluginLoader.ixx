@@ -12,7 +12,8 @@ export namespace aspire::core
     /// @brief Loads plugin libraries and lets each register its types with an ObjectFactory.
     ///
     /// A plugin is a shared library named `aspire.plugin*` with a `.dll`, `.so` or `.dylib` extension, as CMake's
-    /// aspire_add_plugin() makes. It may export two hooks with C linkage, each taking the factory:
+    /// aspire_add_plugin() makes. On Android it's named `libaspire.plugin*.so`, since an APK installs only libraries
+    /// whose names start with `lib`. It may export two hooks with C linkage, each taking the factory:
     ///
     /// - `OnPluginLoad`, called once the library is loaded, to register its types.
     /// - `OnPluginUnload`, called before the library is unloaded, to unregister every type it registered.
@@ -104,7 +105,11 @@ export namespace aspire::core
     private:
         using Hook = void(ObjectFactory&);
 
+#ifdef __ANDROID__
+        static constexpr std::string_view PluginPrefix = "libaspire.plugin";
+#else
         static constexpr std::string_view PluginPrefix = "aspire.plugin";
+#endif
         static constexpr const char* OnLoadName = "OnPluginLoad";
         static constexpr const char* OnUnloadName = "OnPluginUnload";
 
