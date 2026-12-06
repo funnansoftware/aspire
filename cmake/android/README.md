@@ -287,4 +287,7 @@ APKs of all six apps passed the smoke test on an arm64 Android 14 (API 34)
 emulator. scope, scopegpu and scopegpu2d drew the scope with its text and glow,
 scopegpu on Vulkan, and aspire loaded the demo plugin from the app's native
 library directory and wrote how many it loaded. Every library in the scope apps'
-APKs needs only libraries the APK packages or Android provides.
+APKs needs only libraries the APK packages or Android provides. In CI, on an
+x86_64 Android 16 (API 36) emulator in the devcontainer, all six passed too:
+scopegpu and scopegpu2d drew with Vulkan on the emulator's SwiftShader, and
+aspire loaded the demo plugin from the `x86_64` libraries.
